@@ -5,6 +5,24 @@ import app.morphe.patcher.patch.*
 import app.morphe.patcher.patch.Compatibility
 
 object Constants {
+    // SideShip 1.1.0 (version code 60), distributed as an APKS bundle with a
+    // base APK plus ABI, density and language splits (Android 10+). Fingerprints
+    // were verified against base APK SHA-256
+    // b90cc932df7964fff35af3b624ae8b17c9698850db93344de3491a04a52b00eb.
+    val SIDESHIP_COMPATIBILITY = Compatibility(
+        name = "SideShip",
+        packageName = "com.evozi.sideship",
+        apkFileType = ApkFileType.APKS,
+        appIconColor = 0x4338CA,
+        targets = listOf(
+            AppTarget(
+                version = "1.1.0",
+                versionCode = 60,
+                minSdk = 29,
+            ),
+        ),
+    )
+
     const val LOCKET_PACKAGE_NAME = "com.locket.Locket"
     const val GNAV_PACKAGE_NAME = "com.gnavigation.mobile"
     const val TDTU_PACKAGE_NAME = "tdtu.edu.vn.apptdtsinhvien"

@@ -2,13 +2,13 @@
 
 # toidicakhia's Morphe Patches
 
-**A curated collection of 441 Android app patches across 29 apps, built for [Morphe](https://morphe.software).**
+**A curated collection of 445 Android app patches across 30 apps, built for [Morphe](https://morphe.software).**
 
 [English](README.md) · [Tiếng Việt](docs/README.vi.md)
 
 <p> <a href="https://morphe.software/add-source?github=toidicakhia/morphe-app-patches"> <img src=".github/assets/add-to-morphe.svg" alt="Add to Morphe" width="185" height="48"> </a> </p>
 
-<p> <img src="https://img.shields.io/badge/Patches-441-6366f1?style=for-the-badge" alt="Total Patches"> <img src="https://img.shields.io/badge/Apps-29-0ea5e9?style=for-the-badge" alt="Supported Apps"> <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-22c55e?style=for-the-badge" alt="License GPL-3.0"></a> <a href="https://github.com/toidicakhia/morphe-app-patches/issues"><img src="https://img.shields.io/github/issues/toidicakhia/morphe-app-patches?style=for-the-badge&color=f59e0b" alt="GitHub Issues"></a> <a href="https://discord.gg/gRhemP3fE4"><img src="https://img.shields.io/badge/Discord-Join%20Server-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord"></a> </p>
+<p> <img src="https://img.shields.io/badge/Patches-445-6366f1?style=for-the-badge" alt="Total Patches"> <img src="https://img.shields.io/badge/Apps-30-0ea5e9?style=for-the-badge" alt="Supported Apps"> <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-22c55e?style=for-the-badge" alt="License GPL-3.0"></a> <a href="https://github.com/toidicakhia/morphe-app-patches/issues"><img src="https://img.shields.io/github/issues/toidicakhia/morphe-app-patches?style=for-the-badge&color=f59e0b" alt="GitHub Issues"></a> <a href="https://discord.gg/gRhemP3fE4"><img src="https://img.shields.io/badge/Discord-Join%20Server-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord"></a> </p>
 
 <p> <a href="https://ko-fi.com/toidicakhia"> <img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="ko-fi"> </a> </p>
 
@@ -21,7 +21,7 @@
 
 ## What's Inside
 
-This bundle has **441 patches** for **29 apps**. Only the **exact versions** below are supported; newer releases usually need updated fingerprints.
+This bundle has **445 patches** for **30 apps**. Only the **exact versions** below are supported; newer releases usually need updated fingerprints.
 
 | # | App | Patches | Supported Version | Package ID |
 | ---: | --- | :---: | :---: | --- |
@@ -39,21 +39,22 @@ This bundle has **441 patches** for **29 apps**. Only the **exact versions** bel
 | 12 | **[Proxyman](docs/PATCHES.md#proxyman-comproxymanproxymanandroid)** | `9` | `1.36.0` | [`com.proxyman.proxymanandroid`](https://play.google.com/store/apps/details?id=com.proxyman.proxymanandroid) |
 | 13 | **[QuickEdit Text Editor](docs/PATCHES.md#quickedit-text-editor-comrhmsoftedit)** | `5` | `1.12.14` | [`com.rhmsoft.edit`](https://play.google.com/store/apps/details?id=com.rhmsoft.edit) |
 | 14 | **[Scientific Calculator 991+](docs/PATCHES.md#scientific-calculator-991-advancedscientificcalculatorcalc991plus)** | `10` | `7.8.4.99` | [`advanced.scientific.calculator.calc991.plus`](https://play.google.com/store/apps/details?id=advanced.scientific.calculator.calc991.plus) |
-| 15 | **[Shopee PH](docs/PATCHES.md#shopee-ph-comshopeeph)** | `14` | `3.88.18` | [`com.shopee.ph`](https://play.google.com/store/apps/details?id=com.shopee.ph) |
-| 16 | **[Shopee VN](docs/PATCHES.md#shopee-vn-comshopeevn)** | `14` | `3.88.18` | [`com.shopee.vn`](https://play.google.com/store/apps/details?id=com.shopee.vn) |
-| 17 | **[T2S: Text to Voice/Read Aloud](docs/PATCHES.md#t2s-text-to-voiceread-aloud-hesoftt2s)** | `14` | `13.2.5` | [`hesoft.T2S`](https://play.google.com/store/apps/details?id=hesoft.T2S) |
-| 18 | **[TDTU Student](docs/PATCHES.md#tdtu-student-tdtueduvnapptdtsinhvien)** | `11` | `2.0.21` | [`tdtu.edu.vn.apptdtsinhvien`](https://play.google.com/store/apps/details?id=tdtu.edu.vn.apptdtsinhvien) |
-| 19 | **[TeraBox](docs/PATCHES.md#terabox-comduboxdrive)** | `1` | `4.32.5` | [`com.dubox.drive`](https://play.google.com/store/apps/details?id=com.dubox.drive) |
-| 20 | **[TV360](docs/PATCHES.md#tv360-comvietteltv360)** | `12` | `6.7.4` | [`com.viettel.tv360`](https://play.google.com/store/apps/details?id=com.viettel.tv360) |
-| 21 | **[TV360 SmartTV (Android TV)](docs/PATCHES.md#tv360-smarttv-android-tv-comvietteltv360tv)** | `8` | `6.5` | [`com.viettel.tv360.tv`](https://play.google.com/store/apps/details?id=com.viettel.tv360.tv) |
-| 22 | **[Universal Copy](docs/PATCHES.md#universal-copy-comcamelcorpuniversalcopy)** | `3` | `8.0.2` | [`com.camel.corp.universalcopy`](https://play.google.com/store/apps/details?id=com.camel.corp.universalcopy) |
-| 23 | **[VTV Go for Smart TV (Android TV)](docs/PATCHES.md#vtv-go-for-smart-tv-android-tv-vnvtvvtvgotv)** | `10` | `13.01.01` | [`vn.vtv.vtvgotv`](https://play.google.com/store/apps/details?id=vn.vtv.vtvgotv) |
-| 24 | **[VTVGo](docs/PATCHES.md#vtvgo-vnvtvvtvgo)** | `14` | `13.01.01` | [`vn.vtv.vtvgo`](https://play.google.com/store/apps/details?id=vn.vtv.vtvgo) |
-| 25 | **[W3Schools](docs/PATCHES.md#w3schools-comw3schoolsappprod)** | `32` | `1.0.12` | [`com.w3schools.app.prod`](https://play.google.com/store/apps/details?id=com.w3schools.app.prod) |
-| 26 | **[WeDJ](docs/PATCHES.md#wedj-compioneerdjwedj)** | `3` | `1.1.4.5` | [`com.pioneerdj.WeDJ`](https://play.google.com/store/apps/details?id=com.pioneerdj.WeDJ) |
-| 27 | **[WiFi Map](docs/PATCHES.md#wifi-map-iowifimapwifimap)** | `5` | `8.6.83` | [`io.wifimap.wifimap`](https://play.google.com/store/apps/details?id=io.wifimap.wifimap) |
-| 28 | **[WiFi Master](docs/PATCHES.md#wifi-master-comhalowifikeywifilocating)** | `20` | `5.6.11` | [`com.halo.wifikey.wifilocating`](https://play.google.com/store/apps/details?id=com.halo.wifikey.wifilocating) |
-| 29 | **[Zalo](docs/PATCHES.md#zalo-comzingzalo)** | `5` | `26.12.02.r1` | [`com.zing.zalo`](https://play.google.com/store/apps/details?id=com.zing.zalo) |
+| 15 | **[SideShip](docs/PATCHES.md#sideship-comevozisideship)** | `4` | `1.1.0` | [`com.evozi.sideship`](https://play.google.com/store/apps/details?id=com.evozi.sideship) |
+| 16 | **[Shopee PH](docs/PATCHES.md#shopee-ph-comshopeeph)** | `14` | `3.88.18` | [`com.shopee.ph`](https://play.google.com/store/apps/details?id=com.shopee.ph) |
+| 17 | **[Shopee VN](docs/PATCHES.md#shopee-vn-comshopeevn)** | `14` | `3.88.18` | [`com.shopee.vn`](https://play.google.com/store/apps/details?id=com.shopee.vn) |
+| 18 | **[T2S: Text to Voice/Read Aloud](docs/PATCHES.md#t2s-text-to-voiceread-aloud-hesoftt2s)** | `14` | `13.2.5` | [`hesoft.T2S`](https://play.google.com/store/apps/details?id=hesoft.T2S) |
+| 19 | **[TDTU Student](docs/PATCHES.md#tdtu-student-tdtueduvnapptdtsinhvien)** | `11` | `2.0.21` | [`tdtu.edu.vn.apptdtsinhvien`](https://play.google.com/store/apps/details?id=tdtu.edu.vn.apptdtsinhvien) |
+| 20 | **[TeraBox](docs/PATCHES.md#terabox-comduboxdrive)** | `1` | `4.32.5` | [`com.dubox.drive`](https://play.google.com/store/apps/details?id=com.dubox.drive) |
+| 21 | **[TV360](docs/PATCHES.md#tv360-comvietteltv360)** | `12` | `6.7.4` | [`com.viettel.tv360`](https://play.google.com/store/apps/details?id=com.viettel.tv360) |
+| 22 | **[TV360 SmartTV (Android TV)](docs/PATCHES.md#tv360-smarttv-android-tv-comvietteltv360tv)** | `8` | `6.5` | [`com.viettel.tv360.tv`](https://play.google.com/store/apps/details?id=com.viettel.tv360.tv) |
+| 23 | **[Universal Copy](docs/PATCHES.md#universal-copy-comcamelcorpuniversalcopy)** | `3` | `8.0.2` | [`com.camel.corp.universalcopy`](https://play.google.com/store/apps/details?id=com.camel.corp.universalcopy) |
+| 24 | **[VTV Go for Smart TV (Android TV)](docs/PATCHES.md#vtv-go-for-smart-tv-android-tv-vnvtvvtvgotv)** | `10` | `13.01.01` | [`vn.vtv.vtvgotv`](https://play.google.com/store/apps/details?id=vn.vtv.vtvgotv) |
+| 25 | **[VTVGo](docs/PATCHES.md#vtvgo-vnvtvvtvgo)** | `14` | `13.01.01` | [`vn.vtv.vtvgo`](https://play.google.com/store/apps/details?id=vn.vtv.vtvgo) |
+| 26 | **[W3Schools](docs/PATCHES.md#w3schools-comw3schoolsappprod)** | `32` | `1.0.12` | [`com.w3schools.app.prod`](https://play.google.com/store/apps/details?id=com.w3schools.app.prod) |
+| 27 | **[WeDJ](docs/PATCHES.md#wedj-compioneerdjwedj)** | `3` | `1.1.4.5` | [`com.pioneerdj.WeDJ`](https://play.google.com/store/apps/details?id=com.pioneerdj.WeDJ) |
+| 28 | **[WiFi Map](docs/PATCHES.md#wifi-map-iowifimapwifimap)** | `5` | `8.6.83` | [`io.wifimap.wifimap`](https://play.google.com/store/apps/details?id=io.wifimap.wifimap) |
+| 29 | **[WiFi Master](docs/PATCHES.md#wifi-master-comhalowifikeywifilocating)** | `20` | `5.6.11` | [`com.halo.wifikey.wifilocating`](https://play.google.com/store/apps/details?id=com.halo.wifikey.wifilocating) |
+| 30 | **[Zalo](docs/PATCHES.md#zalo-comzingzalo)** | `5` | `26.12.02.r1` | [`com.zing.zalo`](https://play.google.com/store/apps/details?id=com.zing.zalo) |
 
 See **[PATCHES.md](docs/PATCHES.md)** for patch descriptions, options, and compatibility notes; **[CHANGELOG.md](CHANGELOG.md)** for release history.
 

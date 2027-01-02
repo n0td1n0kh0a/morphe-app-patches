@@ -2043,6 +2043,38 @@
     },
     {
       "name": "Bypass signature check",
+      "description": "Lets re-signed SideShip packages start by supplying the stock build's public signing certificate to the native engine's initialization check. APK scanning and installed-app signature details still use the real package certificates.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.evozi.sideship",
+          "name": "SideShip",
+          "description": null,
+          "apkFileType": "APKS",
+          "appIconColor": "#4338CA",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "1.1.0",
+              "versionCodes": {
+                "ARM64_V8A": 60,
+                "ARMEABI_V7A": 60,
+                "X86_64": 60,
+                "X86": 60
+              },
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Bypass signature check",
       "description": "Skips the signature check that closes the repacked app on startup and feeds the native request crypto the original signing certificate so Wi-Fi hotspot key queries keep working in re-signed builds.",
       "default": true,
       "category": null,
@@ -11525,6 +11557,38 @@
       "options": []
     },
     {
+      "name": "Offline mode",
+      "description": "Removes the INTERNET permission so Android denies all network sockets, including loopback and LAN sockets. Cloud uploads/downloads, online accounts, app downloads, QR transfer reception and Wi-Fi sharing cannot work while this patch is enabled. Local APK inspection and installation remain available.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.evozi.sideship",
+          "name": "SideShip",
+          "description": null,
+          "apkFileType": "APKS",
+          "appIconColor": "#4338CA",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "1.1.0",
+              "versionCodes": {
+                "ARM64_V8A": 60,
+                "ARMEABI_V7A": 60,
+                "X86_64": 60,
+                "X86": 60
+              },
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
       "name": "Patches settings",
       "description": "Adds an in-app Patches Settings screen inside Azota Student's settings to toggle runtime patches, clear exam logs, switch UI language, and view build-time patch status and credits.",
       "default": true,
@@ -13175,6 +13239,38 @@
       "options": []
     },
     {
+      "name": "Remove billing",
+      "description": "Removes Google Play Billing, its proxy activities and the Pro purchase entry in Settings. Prevents BillingClient from being constructed or connected and leaves purchases unavailable; this does not unlock or grant paid features.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.evozi.sideship",
+          "name": "SideShip",
+          "description": null,
+          "apkFileType": "APKS",
+          "appIconColor": "#4338CA",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "1.1.0",
+              "versionCodes": {
+                "ARM64_V8A": 60,
+                "ARMEABI_V7A": 60,
+                "X86_64": 60,
+                "X86": 60
+              },
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
       "name": "Remove calendar permissions",
       "description": "Removes calendar permissions. Programme reminders will no longer work.",
       "default": false,
@@ -13456,6 +13552,38 @@
               },
               "isExperimental": false,
               "minSdk": 27,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Remove trackers and ads",
+      "description": "Removes Firebase Analytics, Crashlytics and sessions, Google Mobile Ads and the ad-ID, privacy-sandbox and install-referrer permissions. Also disables all four native ad placements, the rewarded-video helper, the app's analytics event facade and automatic SDK startup.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.evozi.sideship",
+          "name": "SideShip",
+          "description": null,
+          "apkFileType": "APKS",
+          "appIconColor": "#4338CA",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "1.1.0",
+              "versionCodes": {
+                "ARM64_V8A": 60,
+                "ARMEABI_V7A": 60,
+                "X86_64": 60,
+                "X86": 60
+              },
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]

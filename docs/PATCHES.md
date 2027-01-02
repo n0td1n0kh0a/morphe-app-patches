@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v1.16.6** (`dev`) · **450 patches** across **29 apps** · back to [README](../README.md)
+> Generated from `patches-list.json` — **v1.16.6** (`main`) · **454 patches** across **30 apps** · back to [README](../README.md)
 
 ---
 
@@ -487,6 +487,21 @@
 | **Remove ads** | Hides sponsored item cards and livestream ad slots in the home feed and disables the live ad refresh handler. |
 | **Shopee Farm assistant** | In-app Shopee VN/PH Farm assistant (harvest, highest free Xu seed planting, up to three watering actions) with dashboard and floating FARM/STOP control. No Accessibility or screenshots. Based on Nity Mods (AGPL-3.0-or-later). |
 | **Spoof signature** | Reports Shopee's original signing certificate to the app and its libraries, so their integrity checks see a stock install. |
+
+---
+
+<a id="sideship-comevozisideship"></a>
+
+## 📦 SideShip (com.evozi.sideship)
+
+**Supported versions:** `1.1.0`
+
+| Patch | Details |
+|---|---|
+| **Bypass signature check** | Lets re-signed SideShip packages start by supplying the stock build's public signing certificate to the native engine's initialization check. APK scanning and installed-app signature details still use the real package certificates. |
+| **Offline mode** | Removes the INTERNET permission so Android denies all network sockets, including loopback and LAN sockets. Cloud uploads/downloads, online accounts, app downloads, QR transfer reception and Wi-Fi sharing cannot work while this patch is enabled. Local APK inspection and installation remain available. |
+| **Remove billing** | Removes Google Play Billing, its proxy activities and the Pro purchase entry in Settings. Prevents BillingClient from being constructed or connected and leaves purchases unavailable; this does not unlock or grant paid features. |
+| **Remove trackers and ads** | Removes Firebase Analytics, Crashlytics and sessions, Google Mobile Ads and the ad-ID, privacy-sandbox and install-referrer permissions. Also disables all four native ad placements, the rewarded-video helper, the app's analytics event facade and automatic SDK startup. |
 
 ---
 
