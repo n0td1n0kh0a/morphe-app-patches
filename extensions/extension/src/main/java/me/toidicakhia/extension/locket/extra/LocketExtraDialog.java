@@ -37,6 +37,7 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewParent;
 import android.view.Window;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
@@ -219,6 +220,8 @@ public final class LocketExtraDialog extends LocketBaseSheetDialog {
     /** Whether the list and the settings are laid out side by side. */
     private boolean split;
 
+    View dragHandleView;
+    View searchBarView;
     View restartBanner;
     View pausedBanner;
     TextView headerStatusPill;
@@ -659,63 +662,27 @@ public final class LocketExtraDialog extends LocketBaseSheetDialog {
         backdrop.setLayoutParams(
                 new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         backdrop.setOnClickListener(v -> dismiss());
+        if (this.sheetContainer != null) {
+            this.sheetContainer.animate().cancel();
+        }
         this.backdropView = backdrop;
-
-        LinearLayout sheet = new LinearLayout(host);
-        sheet.setOrientation(split ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
-        LocketSplitPane.markMaster(sheet);
-        sheet.setClickable(true);
-        sheet.setFocusable(true);
-        sheet.setFocusableInTouchMode(true);
-        sheet.setBackground(theme.buildSheetBackground());
-        FrameLayout.LayoutParams sheetLp =
-                new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
-        sheetLp.topMargin = theme.dp(48);
-        sheet.setLayoutParams(sheetLp);
-        LocketBottomSheetChrome.applyTabletMaxWidth(sheet);
-        this.sheetContainer = sheet;
+        this.sheetContainer = null;
 
         LinearLayout dragHandle = new LinearLayout(host);
         dragHandle.setOrientation(LinearLayout.VERTICAL);
+        dragHandle.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         dragHandle.addView(ui.buildGrabber());
         dragHandle.addView(buildHeader(host));
-        attachSwipeToDismiss(dragHandle);
+        this.dragHandleView = dragHandle;
 
-        // Upright: one column. Sideways: header, search and categories on the left, settings on the right.
-        LinearLayout listPane = sheet;
-        LinearLayout settingsPane = sheet;
-        if (split) {
-            listPane = new LinearLayout(host);
-            listPane.setOrientation(LinearLayout.VERTICAL);
-            Resources resources = host.getResources();
-            DisplayMetrics metrics = resources != null ? resources.getDisplayMetrics() : null;
-            float density = (metrics != null && metrics.density > 0f) ? metrics.density : theme.density();
-            int initialListWidth = metrics != null && metrics.widthPixels > 0
-                    ? LocketSplitPane.listWidthPx(metrics.widthPixels, density)
-                    : LocketSplitPane.listWidthPx(0, density);
-            sheet.addView(listPane, new LinearLayout.LayoutParams(
-                    initialListWidth, ViewGroup.LayoutParams.MATCH_PARENT));
-            LocketSplitPane.markMaster(sheet, listPane);
-            View divider = new View(host);
-            divider.setBackgroundColor(LocketTheme.COLOR_WHITE_08);
-            sheet.addView(divider, new LinearLayout.LayoutParams(
-                    LocketSplitPane.dividerWidthPx(density), ViewGroup.LayoutParams.MATCH_PARENT));
-            settingsPane = new LinearLayout(host);
-            settingsPane.setOrientation(LinearLayout.VERTICAL);
-            settingsPane.setPadding(0, theme.dp(12), 0, 0);
-            sheet.addView(settingsPane, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
-        }
-        listPane.addView(dragHandle);
-        listPane.addView(buildSearchBar(host));
-        listPane.addView(split ? buildCategoryList(host) : buildCategoryChipBar(host));
+        this.searchBarView = buildSearchBar(host);
 
         restartBanner = buildRestartBanner(host);
         restartBanner.setVisibility(pendingRestart ? View.VISIBLE : View.GONE);
-        settingsPane.addView(restartBanner);
 
         pausedBanner = buildPausedBanner(host);
         pausedBanner.setVisibility(LocketSettings.PAUSED.get() ? View.VISIBLE : View.GONE);
-        settingsPane.addView(pausedBanner);
 
         ScrollView scrollView = new ScrollView(host);
         scrollView.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -746,8 +713,7 @@ public final class LocketExtraDialog extends LocketBaseSheetDialog {
         content.addView(emptySearchView);
 
         scrollView.addView(content);
-        settingsPane.addView(scrollView);
-        backdrop.addView(sheet);
+        mountSheetContainer(host, split);
         setContentView(backdrop);
         if (isShowing()) {
             applySheetInsets();
@@ -757,26 +723,165 @@ public final class LocketExtraDialog extends LocketBaseSheetDialog {
         search.applySearchFilter("", false);
     }
 
-    /** Swaps between one column and two panes, keeping the category and the search text. */
-    private void rebuildForRotation() {
-        Activity host = getHostActivity();
-        if (host == null || !isShowing() || split == LocketSplitPane.isActive(host)) {
+    interface ParentResolver {
+        ViewParent parentOf(View view);
+    }
+
+    /** Detaches {@code view} from its current parent so it can be safely reparented across rotations. */
+    static void detachFromParent(View view) {
+        detachFromParent(view, View::getParent);
+    }
+
+    static void detachFromParent(View view, ParentResolver parentResolver) {
+        if (view == null || parentResolver == null) {
             return;
         }
-        FilterCategory category = activeCategory;
-        boolean hadSearchFocus = searchInput != null && searchInput.isFocused();
-        String query = searchInput != null && searchInput.getText() != null ? searchInput.getText().toString() : "";
-        buildUi(host);
-        activeCategory = category;
-        refreshCategoryChipStyles();
-        if (query.isEmpty() || searchInput == null) {
-            search.applySearchFilter("", false);
-        } else {
-            searchInput.setText(query);
-            searchInput.setSelection(query.length());
+        ViewParent parent = parentResolver.parentOf(view);
+        if (parent instanceof ViewGroup) {
+            ((ViewGroup) parent).removeView(view);
         }
+    }
+
+    /**
+     * Builds the outer 1-pane or 2-pane sheet shell and category selector, then reparents the live
+     * header, search bar, banners, and settings scroll hierarchy into it.
+     */
+    private void mountSheetContainer(Activity host, boolean useSplit) {
+        this.split = useSplit;
+
+        LinearLayout sheet = new LinearLayout(host);
+        sheet.setOrientation(useSplit ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        sheet.setClickable(true);
+        sheet.setFocusable(true);
+        sheet.setFocusableInTouchMode(true);
+        sheet.setBackground(theme.buildSheetBackground());
+        FrameLayout.LayoutParams sheetLp =
+                new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        sheetLp.topMargin = theme.dp(48);
+        sheet.setLayoutParams(sheetLp);
+
+        // Upright: one column. Sideways: header, search and categories on the left, settings on the right.
+        LinearLayout listPane = sheet;
+        LinearLayout settingsPane = sheet;
+        if (useSplit) {
+            listPane = new LinearLayout(host);
+            listPane.setOrientation(LinearLayout.VERTICAL);
+            Resources resources = host.getResources();
+            DisplayMetrics metrics = resources != null ? resources.getDisplayMetrics() : null;
+            float density = (metrics != null && metrics.density > 0f) ? metrics.density : theme.density();
+            int initialListWidth = metrics != null && metrics.widthPixels > 0
+                    ? LocketSplitPane.listWidthPx(metrics.widthPixels, density)
+                    : LocketSplitPane.listWidthPx(0, density);
+            sheet.addView(listPane, new LinearLayout.LayoutParams(
+                    initialListWidth, ViewGroup.LayoutParams.MATCH_PARENT));
+            View divider = new View(host);
+            divider.setBackgroundColor(LocketTheme.COLOR_WHITE_08);
+            sheet.addView(divider, new LinearLayout.LayoutParams(
+                    LocketSplitPane.dividerWidthPx(density), ViewGroup.LayoutParams.MATCH_PARENT));
+            settingsPane = new LinearLayout(host);
+            settingsPane.setOrientation(LinearLayout.VERTICAL);
+            settingsPane.setPadding(0, theme.dp(12), 0, 0);
+            sheet.addView(settingsPane, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+        }
+
+        categoryChips.clear();
+        View categorySelector = useSplit ? buildCategoryList(host) : buildCategoryChipBar(host);
+        reparentPreservedViews(sheet, listPane, settingsPane, categorySelector, useSplit);
+        LocketBottomSheetChrome.applyTabletMaxWidth(sheet);
+        attachSwipeToDismiss(dragHandleView);
+    }
+
+    /**
+     * Detaches the preserved live subviews from their old parents and attaches them into the new
+     * oriented sheet shell so open pickers retain live view references across rotation.
+     */
+    void reparentPreservedViews(LinearLayout sheet, LinearLayout listPane, LinearLayout settingsPane,
+            View categorySelector, boolean useSplit) {
+        reparentPreservedViews(sheet, listPane, settingsPane, categorySelector, useSplit, View::getParent);
+    }
+
+    void reparentPreservedViews(LinearLayout sheet, LinearLayout listPane, LinearLayout settingsPane,
+            View categorySelector, boolean useSplit, ParentResolver parentResolver) {
+        this.split = useSplit;
+        LocketSplitPane.markMaster(sheet, useSplit ? listPane : null);
+
+        detachFromParent(dragHandleView, parentResolver);
+        detachFromParent(searchBarView, parentResolver);
+        detachFromParent(restartBanner, parentResolver);
+        detachFromParent(pausedBanner, parentResolver);
+        detachFromParent(contentScrollView, parentResolver);
+
+        if (dragHandleView != null) {
+            listPane.addView(dragHandleView);
+        }
+        if (searchBarView != null) {
+            listPane.addView(searchBarView);
+        }
+        if (categorySelector != null) {
+            listPane.addView(categorySelector);
+        }
+        if (restartBanner != null) {
+            settingsPane.addView(restartBanner);
+        }
+        if (pausedBanner != null) {
+            settingsPane.addView(pausedBanner);
+        }
+        if (contentScrollView != null) {
+            settingsPane.addView(contentScrollView);
+        }
+
+        this.sheetContainer = sheet;
+        if (backdropView instanceof ViewGroup) {
+            ViewGroup backdropGroup = (ViewGroup) backdropView;
+            backdropGroup.removeAllViews();
+            detachFromParent(sheet, parentResolver);
+            backdropGroup.addView(sheet);
+        }
+    }
+
+    /**
+     * Swaps between one column and two panes by reparenting the live settings hierarchy into a new
+     * shell, preserving open picker callbacks, search state, category selection, and scroll position.
+     */
+    private void rebuildForRotation() {
+        Activity host = getHostActivity();
+        if (host == null || !isShowing()) {
+            return;
+        }
+        boolean nextSplit = LocketSplitPane.isActive(host);
+        if (split == nextSplit) {
+            return;
+        }
+        if (backdropView == null || dragHandleView == null || searchBarView == null
+                || restartBanner == null || pausedBanner == null || contentScrollView == null) {
+            return;
+        }
+
+        boolean hadSearchFocus = searchInput != null && searchInput.isFocused();
+        int selectionStart = searchInput != null ? searchInput.getSelectionStart() : -1;
+        int selectionEnd = searchInput != null ? searchInput.getSelectionEnd() : -1;
+        int scrollY = contentScrollView.getScrollY();
+
+        if (sheetContainer != null) {
+            sheetContainer.animate().cancel();
+        }
+        mountSheetContainer(host, nextSplit);
+        refreshCategoryChipStyles();
+        applySheetInsets();
+
         if (hadSearchFocus && searchInput != null) {
             searchInput.requestFocus();
+            if (selectionStart >= 0 && selectionEnd >= selectionStart) {
+                int len = searchInput.length();
+                searchInput.setSelection(Math.min(selectionStart, len), Math.min(selectionEnd, len));
+            }
+        }
+        if (scrollY > 0) {
+            contentScrollView.post(() -> {
+                if (contentScrollView != null) {
+                    contentScrollView.scrollTo(0, scrollY);
+                }
+            });
         }
         subtitles.refreshDynamicSubtitlesAsync();
         reapplyChildDialogInsets();

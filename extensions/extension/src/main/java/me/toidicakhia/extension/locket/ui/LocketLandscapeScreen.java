@@ -28,6 +28,7 @@ import android.app.Activity;
 import android.content.res.Configuration;
 import android.content.res.Resources;
 import android.graphics.Insets;
+import android.graphics.Rect;
 import android.hardware.display.DisplayManager;
 import android.os.Build;
 import android.util.DisplayMetrics;
@@ -174,18 +175,39 @@ public final class LocketLandscapeScreen {
     }
 
     /**
-     * Where the quick actions of the History viewer go: how far right of the middle, and their top,
-     * in dp. {@code null} keeps them above the photo.
+     * Landscape right-rail bounds for the History viewer quick actions:
+     * {@code {railLeftDp, railTopDp, railRightDp, maxBottomDp, windowWidthDp}}, where
+     * {@code maxBottomDp} clears the byline by 4dp. {@code null} keeps them upright above the photo.
      */
-    public static float[] historyActions(float actionsWidth) {
+    public static float[] historyActionsArea() {
         LocketComposeBridge.observeWindow();
         LocketLandscapeLayout places = places(LocketLandscapeMode.host());
         if (places == null) {
             return null;
         }
-        float center = (places.rightRail[0] + places.rightRail[2]) / 2f;
-        float furthest = places.rightRail[2] - LocketLandscapeLayout.MARGIN_DP - actionsWidth / 2f;
-        return new float[] {Math.min(center, furthest) - places.width / 2f, places.rightRail[1]};
+        return new float[] {
+            places.rightRail[0],
+            places.rightRail[1],
+            places.rightRail[2],
+            places.byline[1] - 4f,
+            places.width
+        };
+    }
+
+    /**
+     * Where the quick actions of the History viewer go: how far right of the middle, and their top,
+     * in dp. {@code null} keeps them above the photo.
+     */
+    public static float[] historyActions(float actionsWidth) {
+        float[] area = historyActionsArea();
+        if (area == null) {
+            return null;
+        }
+        float center = (area[0] + area[2]) / 2f;
+        float furthest = area[2] - LocketLandscapeLayout.MARGIN_DP - actionsWidth / 2f;
+        float nearest = area[0] + LocketLandscapeLayout.MARGIN_DP + actionsWidth / 2f;
+        float clampedCenter = nearest <= furthest ? Math.max(nearest, Math.min(center, furthest)) : center;
+        return new float[] {clampedCenter - area[4] / 2f, area[1]};
     }
 
     /** Hook: square viewfinder. */
@@ -299,12 +321,17 @@ public final class LocketLandscapeScreen {
     /** Window-pixel bounds of the landscape review Save button, or {@code null} when upright. */
     public static float[] sendSaveBoundsPx(Activity activity) {
         Snapshot snap = snapshot(activity != null ? activity : LocketLandscapeMode.host());
-        if (snap == null || snap.layout == null) {
-            return null;
-        }
-        float[] dp = snap.layout.sendSave;
-        float d = snap.density;
-        return new float[] {dp[0] * d, dp[1] * d, dp[2] * d, dp[3] * d};
+        return snap != null && snap.layout != null ? toPx(snap.layout.sendSave, snap.density) : null;
+    }
+
+    /** Window-pixel bounds of the landscape review Edit button, or {@code null} when upright. */
+    public static float[] sendEditBoundsPx(Activity activity) {
+        Snapshot snap = snapshot(activity != null ? activity : LocketLandscapeMode.host());
+        return snap != null && snap.layout != null ? toPx(snap.layout.sendEdit, snap.density) : null;
+    }
+
+    private static float[] toPx(float[] dp, float density) {
+        return new float[] {dp[0] * density, dp[1] * density, dp[2] * density, dp[3] * density};
     }
 
     private static Object pinned(Object modifier, String key) {
@@ -402,6 +429,51 @@ public final class LocketLandscapeScreen {
         int measureH = measureHeightDp > 0f ? Math.round(measureHeightDp * density) : 0;
         return new LocketComposePin.Target(px, fill, origin, Math.round(places.width * density),
                 Math.round(places.height * density), measureW, measureH);
+    }
+
+    /**
+     * Rotation-independent full window bounds {@code {widthDp, heightDp}} using the same
+     * measurement basis as {@link #measurePlaces}, or {@code null} when unavailable.
+     */
+    static float[] windowSizeDp(Activity activity) {
+        if (!LocketUiKit.isActivityAlive(activity)) {
+            return null;
+        }
+        Resources resources = activity.getResources();
+        DisplayMetrics displayMetrics = resources != null ? resources.getDisplayMetrics() : null;
+        if (displayMetrics == null || displayMetrics.density <= 0f || !Float.isFinite(displayMetrics.density)) {
+            return null;
+        }
+        float density = displayMetrics.density;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            try {
+                WindowManager windowManager = activity.getWindowManager();
+                WindowMetrics windowMetrics = windowManager != null ? windowManager.getCurrentWindowMetrics() : null;
+                Rect bounds = windowMetrics != null ? windowMetrics.getBounds() : null;
+                if (bounds != null && bounds.width() > 0 && bounds.height() > 0) {
+                    return new float[] {bounds.width() / density, bounds.height() / density};
+                }
+            } catch (RuntimeException ignored) {
+                // Fall back to decor bounds or DisplayMetrics when WindowMetrics is unavailable.
+            }
+        }
+        try {
+            Window window = activity.getWindow();
+            View decor = window != null ? window.getDecorView() : null;
+            if (decor != null) {
+                int decorWidth = decor.getWidth();
+                int decorHeight = decor.getHeight();
+                if (decorWidth > 0 && decorHeight > 0) {
+                    return new float[] {decorWidth / density, decorHeight / density};
+                }
+            }
+        } catch (RuntimeException ignored) {
+            // Fall back to DisplayMetrics when decor bounds are unavailable.
+        }
+        if (displayMetrics.widthPixels > 0 && displayMetrics.heightPixels > 0) {
+            return new float[] {displayMetrics.widthPixels / density, displayMetrics.heightPixels / density};
+        }
+        return null;
     }
 
     /** Places for the current window, or {@code null} while Locket's upright layout applies. */

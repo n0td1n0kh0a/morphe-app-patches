@@ -210,10 +210,9 @@ final class LocketReviewButtons {
                 return;
             }
             Activity activity = getContext() instanceof Activity ? (Activity) getContext() : null;
-            float[] landscapeSave = LocketLandscapeScreen.sendSaveBoundsPx(activity);
-            int targetMarginEnd = landscapeSave != null
-                    ? Math.max(LocketUiKit.dp(getContext(), MARGIN_END_DP),
-                            bounds.width() - Math.round(landscapeSave[0]) + LocketUiKit.dp(getContext(), 8))
+            float[] landscapeEdit = LocketLandscapeScreen.sendEditBoundsPx(activity);
+            int targetMarginEnd = landscapeEdit != null
+                    ? Math.max(0, bounds.width() - Math.round(landscapeEdit[2]))
                     : LocketUiKit.dp(getContext(), MARGIN_END_DP);
             if (getLayoutParams() instanceof FrameLayout.LayoutParams) {
                 FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) getLayoutParams();
@@ -223,8 +222,8 @@ final class LocketReviewButtons {
                 }
             }
             int center;
-            if (landscapeSave != null) {
-                center = Math.round((landscapeSave[1] + landscapeSave[3]) * 0.5f);
+            if (landscapeEdit != null) {
+                center = Math.round((landscapeEdit[1] + landscapeEdit[3]) * 0.5f);
             } else if (photo != null) {
                 center = photo.top - LocketUiKit.dp(getContext(), headerAbovePhotoDp(photo.width(), bounds.width()));
             } else {

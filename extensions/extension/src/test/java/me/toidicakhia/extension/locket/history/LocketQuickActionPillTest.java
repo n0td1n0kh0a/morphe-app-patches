@@ -45,6 +45,7 @@ import java.util.function.Function;
 import me.toidicakhia.extension.locket.InMemorySharedPreferences;
 import me.toidicakhia.extension.locket.LocketSettings;
 import me.toidicakhia.extension.locket.camera.LocketCameraControls;
+import me.toidicakhia.extension.locket.camera.LocketLandscapeLayout;
 import me.toidicakhia.extension.locket.settings.FeatureBoolSetting;
 import me.toidicakhia.extension.locket.settings.LocketPreferences;
 import me.toidicakhia.extension.locket.ui.LocketComposeBridge;
@@ -875,6 +876,195 @@ class LocketQuickActionPillTest {
         harness.emittedBoxes.clear();
         LocketQuickActionPill.composeHistoryPill(composer, boxScope, viewer);
         assertTrue(harness.emittedBoxes.isEmpty());
+    }
+
+    @Test
+    void landscapeActionLayoutStaysInsideRightRailAndAboveBylineAcrossAll29PhonesAnd1To7Actions() {
+        float eps = 0.01f;
+        // Exact 29 phone fixtures from LocketLandscapeLayoutTest: {w, h, insetL, insetT, insetR, insetB}.
+        float[][] phones = {
+            // Compact phones (568x320, 640x360)
+            {568, 320, 0, 0, 0, 0},
+            {568, 320, 32, 0, 0, 0},
+            {568, 320, 0, 0, 32, 0},
+            {568, 320, 40, 0, 0, 0},
+            {568, 320, 0, 0, 40, 0},
+            {568, 320, 40, 24, 0, 16},
+            {568, 320, 0, 24, 40, 16},
+            {568, 320, 0, 24, 0, 16},
+            {640, 360, 0, 0, 0, 0},
+            {640, 360, 48, 0, 0, 0},
+            {640, 360, 0, 0, 48, 0},
+            {640, 360, 32, 24, 0, 16},
+            {640, 360, 0, 24, 32, 16},
+            // Standard phones (800x360, 873x393, 914x411)
+            {800, 360, 0, 0, 0, 0},
+            {800, 360, 0, 24, 0, 16},
+            {800, 360, 36, 24, 0, 16},
+            {800, 360, 0, 24, 36, 16},
+            {873, 393, 36, 0, 48, 0},
+            {873, 393, 48, 0, 36, 0},
+            {873, 393, 36, 24, 48, 16},
+            {914, 411, 0, 0, 0, 0},
+            {914, 411, 40, 0, 0, 0},
+            {914, 411, 0, 0, 40, 0},
+            {914, 411, 40, 28, 0, 20},
+            {914, 411, 0, 28, 40, 20},
+            // Extra-wide phones (1000x400)
+            {1000, 400, 0, 0, 0, 0},
+            {1000, 400, 44, 0, 0, 16},
+            {1000, 400, 0, 0, 44, 16},
+            {1000, 400, 44, 24, 48, 16},
+        };
+        assertEquals(29, phones.length);
+
+        for (float[] p : phones) {
+            LocketLandscapeLayout l = LocketLandscapeLayout.of(p[0], p[1], p[2], p[3], p[4], p[5]);
+            float railLeft = l.rightRail[0];
+            float railTop = l.rightRail[1];
+            float railRight = l.rightRail[2];
+            float maxBottom = l.byline[1] - 4f;
+            float windowWidth = l.width;
+
+            for (int count = 1; count <= 7; count++) {
+                String at = (int) p[0] + "x" + (int) p[1] + " insets(" + (int) p[2] + "," + (int) p[3] + ","
+                        + (int) p[4] + "," + (int) p[5] + ") count=" + count;
+                LocketQuickActionPill.LandscapeActionLayout plan = LocketQuickActionPill.computeLandscapeActionLayout(
+                        count, railLeft, railTop, railRight, maxBottom, windowWidth);
+                assertNotNull(plan, at);
+                assertTrue(plan.rowCount == 1 || plan.rowCount == 2, at + " rowCount=" + plan.rowCount);
+                assertEquals(count, plan.buttonDxDp.length, at);
+                assertEquals(count, plan.buttonTopDp.length, at);
+                assertEquals(count, plan.buttonTouchSizeDp.length, at);
+
+                // Every capsule stays strictly inside [rightRail[0], rightRail[2]] and [rightRail[1], byline[1] - 4].
+                for (int r = 0; r < plan.rowCount; r++) {
+                    float capCenterX = windowWidth * 0.5f + plan.rowShiftDp[r];
+                    float capLeft = capCenterX - plan.rowWidthDp[r] * 0.5f;
+                    float capRight = capCenterX + plan.rowWidthDp[r] * 0.5f;
+                    float capTop = plan.rowTopDp[r];
+                    float capBottom = capTop + plan.rowHeightDp[r];
+
+                    assertTrue(capLeft >= railLeft - eps, at + " row " + r + " left=" + capLeft + " < railLeft=" + railLeft);
+                    assertTrue(capRight <= railRight + eps, at + " row " + r + " right=" + capRight + " > railRight=" + railRight);
+                    assertTrue(capTop >= railTop - eps, at + " row " + r + " top=" + capTop + " < railTop=" + railTop);
+                    assertTrue(capBottom <= maxBottom + eps, at + " row " + r + " bottom=" + capBottom + " > maxBottom=" + maxBottom);
+                    assertTrue(capBottom < l.byline[1], at + " row " + r + " collides with byline");
+                    float startPad = LocketQuickActionPill.computeTopCenterStartPaddingDp(plan.rowShiftDp[r]);
+                    float endPad = LocketQuickActionPill.computeTopCenterEndPaddingDp(plan.rowShiftDp[r]);
+                    assertTrue(plan.rowWidthDp[r] <= windowWidth - startPad - endPad + eps,
+                            at + " row " + r + " squeezed by Compose TopCenter padding");
+                }
+                if (plan.rowCount == 2) {
+                    assertTrue(plan.rowTopDp[1] > plan.rowTopDp[0] + plan.rowHeightDp[0],
+                            at + " rows must have positive vertical separation");
+                }
+
+                // Every button touch box stays inside its row capsule, inside the right rail, above byline, and apart.
+                float[][] boxes = new float[count][4];
+                int topCount = plan.rowCount == 1 ? count : (count + 1) / 2;
+                for (int i = 0; i < count; i++) {
+                    int row = i < topCount ? 0 : 1;
+                    float touch = plan.buttonTouchSizeDp[i];
+                    assertTrue(touch > 0f, at + " btn " + i + " touchSize");
+                    float cx = windowWidth * 0.5f + plan.buttonDxDp[i];
+                    float bLeft = cx - touch * 0.5f;
+                    float bRight = cx + touch * 0.5f;
+                    float bTop = plan.buttonTopDp[i];
+                    float bBottom = bTop + touch;
+                    boxes[i] = new float[] {bLeft, bTop, bRight, bBottom};
+
+                    float capCenterX = windowWidth * 0.5f + plan.rowShiftDp[row];
+                    float capLeft = capCenterX - plan.rowWidthDp[row] * 0.5f;
+                    float capRight = capCenterX + plan.rowWidthDp[row] * 0.5f;
+                    float capTop = plan.rowTopDp[row];
+                    float capBottom = capTop + plan.rowHeightDp[row];
+
+                    assertTrue(bLeft >= capLeft - eps && bRight <= capRight + eps, at + " btn " + i + " outside capsule X");
+                    assertTrue(bTop >= capTop - eps && bBottom <= capBottom + eps, at + " btn " + i + " outside capsule Y");
+                    assertTrue(bLeft >= railLeft - eps && bRight <= railRight + eps, at + " btn " + i + " outside rightRail");
+                    assertTrue(bTop >= railTop - eps && bBottom < l.byline[1], at + " btn " + i + " outside vertical band");
+                }
+
+                for (int i = 0; i < count; i++) {
+                    for (int j = i + 1; j < count; j++) {
+                        boolean apart = boxes[i][2] <= boxes[j][0] - eps
+                                || boxes[j][2] <= boxes[i][0] - eps
+                                || boxes[i][3] <= boxes[j][1] - eps
+                                || boxes[j][3] <= boxes[i][1] - eps;
+                        assertTrue(apart, at + " buttons " + i + " and " + j + " overlap");
+                    }
+                }
+            }
+        }
+
+        // Tight 156dp rail (568x320 with 40/24/0/16 insets): 1..3 stay 1 row, 4..7 split into 2 rows (7 -> 4+3 <= 148dp).
+        LocketLandscapeLayout tight = LocketLandscapeLayout.of(568, 320, 40, 24, 0, 16);
+        LocketQuickActionPill.LandscapeActionLayout tight3 = LocketQuickActionPill.computeLandscapeActionLayout(
+                3, tight.rightRail[0], tight.rightRail[1], tight.rightRail[2], tight.byline[1] - 4f, tight.width);
+        assertEquals(1, tight3.rowCount);
+        assertEquals(LocketQuickActionPill.computeCapsuleWidthDp(true, 3), tight3.rowWidthDp[0], eps);
+
+        LocketQuickActionPill.LandscapeActionLayout tight7 = LocketQuickActionPill.computeLandscapeActionLayout(
+                7, tight.rightRail[0], tight.rightRail[1], tight.rightRail[2], tight.byline[1] - 4f, tight.width);
+        assertEquals(2, tight7.rowCount);
+        assertTrue(tight7.rowWidthDp[0] <= 148f + eps, "4-button compact row must fit 148dp avail width");
+        assertTrue(tight7.rowTopDp[1] + tight7.rowHeightDp[1] <= tight.byline[1] - 4f + eps);
+
+        // Wide rail (914x411) keeps 5 actions in a single standard row matching stock width.
+        LocketLandscapeLayout wide = LocketLandscapeLayout.of(914, 411, 0, 0, 0, 0);
+        LocketQuickActionPill.LandscapeActionLayout wide5 = LocketQuickActionPill.computeLandscapeActionLayout(
+                5, wide.rightRail[0], wide.rightRail[1], wide.rightRail[2], wide.byline[1] - 4f, wide.width);
+        assertEquals(1, wide5.rowCount);
+        assertEquals(LocketQuickActionPill.computeCapsuleWidthDp(true, 5), wide5.rowWidthDp[0], eps);
+
+        // Degenerate inputs return null cleanly.
+        assertNull(LocketQuickActionPill.computeLandscapeActionLayout(0, 400f, 36f, 556f, 136f, 568f));
+        assertNull(LocketQuickActionPill.computeLandscapeActionLayout(3, 556f, 36f, 400f, 136f, 568f));
+        assertNull(LocketQuickActionPill.computeLandscapeActionLayout(3, Float.NaN, 36f, 556f, 136f, 568f));
+    }
+
+    @Test
+    void composeHistoryPillEmitsTwoCapsulesOnTightLandscapeRailAndOneWhenSingleRowFits() throws Exception {
+        enableAllHistoryPillButtons();
+        PillComposeHarness harness = installComposeHarness(true);
+        FakeComposer composer = new FakeComposer();
+        FakeBoxWithConstraintsScope boxScope = new FakeBoxWithConstraintsScope(568f, 320f);
+
+        FakeWl7 videoMoment = new FakeWl7(
+                "m_land", "friend_1", "https://example.com/t.jpg", "vid", 1_700_000_003L, "Alex", false, true,
+                "https://storage.googleapis.com/locket/video.mp4"
+        );
+        CountingFloatState zoomFadeState = new CountingFloatState(0.75f);
+        FakeAo7 ao7 = new FakeAo7(videoMoment, zoomFadeState, new FakeBooleanState(false));
+
+        LocketLandscapeLayout tight = LocketLandscapeLayout.of(568, 320, 40, 24, 0, 16);
+        float[] tightArea = {
+            tight.rightRail[0], tight.rightRail[1], tight.rightRail[2], tight.byline[1] - 4f, tight.width
+        };
+
+        // 7 visible buttons on a 156dp rail -> 2 capsules + 7 buttons = 9 emitted boxes, all zoom-faded lazily.
+        LocketQuickActionPill.composeHistoryPill(composer, boxScope, ao7, tightArea);
+        assertEquals(9, harness.emittedBoxes.size());
+        assertEquals(9, harness.graphicsLayerStates.size());
+        assertEquals(7, harness.clickLambdas.size());
+        assertEquals(0, zoomFadeState.readCount.get());
+
+        // Hide 4 buttons leaving 3 -> fits in 1 row -> 1 capsule + 3 buttons = 4 emitted boxes.
+        SharedPreferences prefs = LocketPreferences.get();
+        prefs.edit()
+                .putBoolean(LocketSettings.PILL_SHOW_GHOST_VIEW.key(), false)
+                .putBoolean(LocketSettings.PILL_SHOW_EXPORT.key(), false)
+                .putBoolean(LocketSettings.PILL_SHOW_METADATA.key(), false)
+                .putBoolean(LocketSettings.PILL_SHOW_SHUFFLE.key(), false)
+                .apply();
+        harness.resetCalls();
+
+        LocketQuickActionPill.composeHistoryPill(composer, boxScope, ao7, tightArea);
+        assertEquals(4, harness.emittedBoxes.size());
+        assertEquals(4, harness.graphicsLayerStates.size());
+        assertEquals(3, harness.clickLambdas.size());
+        assertEquals(0, zoomFadeState.readCount.get());
     }
 
     private static void enableAllHistoryPillButtons() throws Exception {

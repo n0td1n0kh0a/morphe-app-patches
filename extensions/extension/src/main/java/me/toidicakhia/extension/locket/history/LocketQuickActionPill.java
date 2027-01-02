@@ -94,6 +94,7 @@ public final class LocketQuickActionPill {
 
     private static final int GROUP_HISTORY_ROOT = 0x51A0C102;
     private static final int GROUP_HISTORY_CAPSULE = 0x51A0C120;
+    private static final int GROUP_HISTORY_CAPSULE_SECOND = 0x51A0C128;
     private static final int GROUP_HISTORY_BOOKMARK = 0x51A0C121;
     private static final int GROUP_HISTORY_SEARCH = 0x51A0C122;
     private static final int GROUP_HISTORY_VIP = 0x51A0C123;
@@ -152,6 +153,10 @@ public final class LocketQuickActionPill {
     private static final float HISTORY_TOUCH_SLOP_DP = 6f;
     private static final float HISTORY_PILL_HEIGHT_DP = HISTORY_BOOKMARK_ICON_DP + 2f * HISTORY_PAD_V_DP; // 35dp
     private static final float HISTORY_BUTTON_TOUCH_DP = HISTORY_BOOKMARK_ICON_DP + 2f * HISTORY_TOUCH_SLOP_DP; // 31dp
+    private static final float LANDSCAPE_WIDE_RAIL_THRESHOLD_DP = 180f;
+    private static final float LANDSCAPE_RAIL_MARGIN_WIDE_DP = 12f;
+    private static final float LANDSCAPE_RAIL_MARGIN_TIGHT_DP = 4f;
+    private static final float LANDSCAPE_ROW_GAP_DP = 6f;
 
     private static final Runnable BRIDGE_LISTENER = LocketComposeBridge::notifyHistoryChanged;
 
@@ -252,6 +257,137 @@ public final class LocketQuickActionPill {
             offsets[i] = (i - mid) * step;
         }
         return offsets;
+    }
+
+    /**
+     * Planned 1- or 2-row landscape layout for the History quick actions inside the right rail.
+     */
+    static final class LandscapeActionLayout {
+        final int rowCount;
+        final float[] rowShiftDp;
+        final float[] rowTopDp;
+        final float[] rowWidthDp;
+        final float[] rowHeightDp;
+        final float[] buttonDxDp;
+        final float[] buttonTopDp;
+        final float[] buttonTouchSizeDp;
+
+        LandscapeActionLayout(int rowCount, float[] rowShiftDp, float[] rowTopDp, float[] rowWidthDp,
+                float[] rowHeightDp, float[] buttonDxDp, float[] buttonTopDp, float[] buttonTouchSizeDp) {
+            this.rowCount = rowCount;
+            this.rowShiftDp = rowShiftDp;
+            this.rowTopDp = rowTopDp;
+            this.rowWidthDp = rowWidthDp;
+            this.rowHeightDp = rowHeightDp;
+            this.buttonDxDp = buttonDxDp;
+            this.buttonTopDp = buttonTopDp;
+            this.buttonTouchSizeDp = buttonTouchSizeDp;
+        }
+    }
+
+    /**
+     * Pure-JVM planner laying out {@code visibleCount} History quick actions strictly inside the
+     * landscape right rail {@code [railLeftDp, railRightDp]} and above {@code maxBottomDp}.
+     * Uses one standard row when it fits, otherwise splits into two compact rows.
+     */
+    static LandscapeActionLayout computeLandscapeActionLayout(int visibleCount, float railLeftDp, float railTopDp,
+            float railRightDp, float maxBottomDp, float windowWidthDp) {
+        if (visibleCount <= 0
+                || !Float.isFinite(railLeftDp) || !Float.isFinite(railTopDp)
+                || !Float.isFinite(railRightDp) || !Float.isFinite(maxBottomDp)
+                || !Float.isFinite(windowWidthDp)) {
+            return null;
+        }
+        float railWidthDp = railRightDp - railLeftDp;
+        if (railWidthDp <= 0f) {
+            return null;
+        }
+        float railMarginDp = railWidthDp >= LANDSCAPE_WIDE_RAIL_THRESHOLD_DP
+                ? LANDSCAPE_RAIL_MARGIN_WIDE_DP
+                : LANDSCAPE_RAIL_MARGIN_TIGHT_DP;
+        railMarginDp = Math.min(railMarginDp, railWidthDp * 0.1f);
+        float availWidthDp = Math.max(0f, railWidthDp - 2f * railMarginDp);
+        float availHeightDp = Math.max(0f, maxBottomDp - railTopDp);
+        float railCenterDp = (railLeftDp + railRightDp) * 0.5f;
+        float shiftDp = railCenterDp - windowWidthDp * 0.5f;
+
+        float[] btnDx = new float[visibleCount];
+        float[] btnTop = new float[visibleCount];
+        float[] btnTouch = new float[visibleCount];
+
+        if (visibleCount == 1 || computeCapsuleWidthDp(true, visibleCount) <= availWidthDp) {
+            float rowHeight = availHeightDp > 0f
+                    ? Math.min(HISTORY_PILL_HEIGHT_DP, availHeightDp)
+                    : HISTORY_PILL_HEIGHT_DP;
+            float[] rowShift = new float[] {shiftDp};
+            float[] rowTop = new float[] {railTopDp};
+            float[] rowWidth = new float[1];
+            float[] rowH = new float[] {rowHeight};
+            populateLandscapeRow(0, visibleCount, shiftDp, railTopDp, availWidthDp, rowHeight, rowWidth, 0,
+                    btnDx, btnTop, btnTouch);
+            return new LandscapeActionLayout(1, rowShift, rowTop, rowWidth, rowH, btnDx, btnTop, btnTouch);
+        }
+
+        int topCount = (visibleCount + 1) / 2;
+        int bottomCount = visibleCount - topCount;
+        float rowGap = LANDSCAPE_ROW_GAP_DP;
+        float rowHeight = HISTORY_PILL_HEIGHT_DP;
+        if (availHeightDp > 0f && 2f * rowHeight + rowGap > availHeightDp) {
+            rowGap = Math.min(4f, availHeightDp * 0.08f);
+            rowHeight = Math.max(1f, (availHeightDp - rowGap) * 0.5f);
+        }
+        float[] rowShift = new float[] {shiftDp, shiftDp};
+        float[] rowTop = new float[] {railTopDp, railTopDp + rowHeight + rowGap};
+        float[] rowWidth = new float[2];
+        float[] rowH = new float[] {rowHeight, rowHeight};
+        populateLandscapeRow(0, topCount, shiftDp, rowTop[0], availWidthDp, rowHeight, rowWidth, 0,
+                btnDx, btnTop, btnTouch);
+        populateLandscapeRow(1, bottomCount, shiftDp, rowTop[1], availWidthDp, rowHeight, rowWidth, topCount,
+                btnDx, btnTop, btnTouch);
+        return new LandscapeActionLayout(2, rowShift, rowTop, rowWidth, rowH, btnDx, btnTop, btnTouch);
+    }
+
+    private static void populateLandscapeRow(int rowIndex, int count, float shiftDp, float rowTopDp,
+            float availWidthDp, float rowHeightDp, float[] rowWidthOut, int buttonStartIndex,
+            float[] buttonDxOut, float[] buttonTopOut, float[] buttonTouchOut) {
+        float standardWidth = computeCapsuleWidthDp(true, count);
+        float capsuleWidth;
+        float pitch;
+        float touchSize;
+        if (standardWidth <= availWidthDp) {
+            capsuleWidth = standardWidth;
+            touchSize = Math.min(HISTORY_BUTTON_TOUCH_DP, rowHeightDp);
+            pitch = count > 1 ? (HISTORY_BOOKMARK_ICON_DP + HISTORY_GAP_DP) : 0f;
+        } else {
+            capsuleWidth = availWidthDp;
+            if (count <= 1) {
+                touchSize = Math.min(HISTORY_BUTTON_TOUCH_DP, Math.min(capsuleWidth, rowHeightDp));
+                pitch = 0f;
+            } else {
+                float sidePad = Math.min(6f, Math.max(0f, (capsuleWidth - count * HISTORY_BUTTON_TOUCH_DP) * 0.25f));
+                float innerSpan = Math.max(0f, capsuleWidth - 2f * sidePad);
+                if (innerSpan >= count * HISTORY_BUTTON_TOUCH_DP + (count - 1)) {
+                    touchSize = Math.min(HISTORY_BUTTON_TOUCH_DP, rowHeightDp);
+                    pitch = (innerSpan - touchSize) / (count - 1);
+                } else {
+                    sidePad = Math.min(4f, capsuleWidth * 0.05f);
+                    innerSpan = Math.max(0f, capsuleWidth - 2f * sidePad);
+                    float slot = innerSpan / count;
+                    float compactTouch = slot > 2f ? slot - 1f : slot * 0.85f;
+                    touchSize = Math.min(Math.max(0.5f, compactTouch), rowHeightDp);
+                    pitch = slot;
+                }
+            }
+        }
+        rowWidthOut[rowIndex] = capsuleWidth;
+        float btnTop = rowTopDp + (rowHeightDp - touchSize) * 0.5f;
+        float mid = (count - 1) * 0.5f;
+        for (int i = 0; i < count; i++) {
+            int idx = buttonStartIndex + i;
+            buttonDxOut[idx] = shiftDp + (i - mid) * pitch;
+            buttonTopOut[idx] = btnTop;
+            buttonTouchOut[idx] = touchSize;
+        }
     }
 
     /**
@@ -482,6 +618,11 @@ public final class LocketQuickActionPill {
      * Quick-Action Pill between the {@code "All Friends v"} header and the square moment card.
      */
     public static void composeHistoryPill(Object composer, Object boxScope, Object ao7Instance) {
+        composeHistoryPill(composer, boxScope, ao7Instance, null);
+    }
+
+    static void composeHistoryPill(Object composer, Object boxScope, Object ao7Instance,
+            float[] landscapeAreaOverride) {
         LocketComposeBridge.composeGroup(composer, GROUP_HISTORY_ROOT, () -> {
             LocketComposeBridge.observeHistoryTick();
 
@@ -539,30 +680,73 @@ public final class LocketQuickActionPill {
             int topPx = computeHistoryPillTopPx(statusBarPx, navBarPx, screenW, screenH, pillHPx, d);
             int visibleCount = Integer.bitCount(mask) + (showExport ? 1 : 0) + (showMetadata ? 1 : 0)
                     + (showShuffle ? 1 : 0);
-            float capsuleW = computeCapsuleWidthDp(true, visibleCount);
-            float[] landscape = LocketLandscapeScreen.historyActions(capsuleW);
-            final float shiftDp = landscape != null ? landscape[0] : 0f;
-            final float pillTopDp = landscape != null ? landscape[1] : topPx / d;
-            final float btnTopDp = pillTopDp + (HISTORY_PILL_HEIGHT_DP - HISTORY_BUTTON_TOUCH_DP) * 0.5f;
+            float[] landscapeArea = landscapeAreaOverride != null
+                    ? landscapeAreaOverride
+                    : LocketLandscapeScreen.historyActionsArea();
+            LandscapeActionLayout landscapeLayout = landscapeArea != null && landscapeArea.length >= 5
+                    ? computeLandscapeActionLayout(visibleCount, landscapeArea[0], landscapeArea[1],
+                            landscapeArea[2], landscapeArea[3], landscapeArea[4])
+                    : null;
+
+            final float row0ShiftDp;
+            final float row0TopDp;
+            final float row0WidthDp;
+            final float row0HeightDp;
+            final boolean hasSecondRow;
+            final float row1ShiftDp;
+            final float row1TopDp;
+            final float row1WidthDp;
+            final float row1HeightDp;
+            final float[] buttonDx;
+            final float[] buttonTop;
+            final float[] buttonTouch;
+
+            if (landscapeLayout != null) {
+                row0ShiftDp = landscapeLayout.rowShiftDp[0];
+                row0TopDp = landscapeLayout.rowTopDp[0];
+                row0WidthDp = landscapeLayout.rowWidthDp[0];
+                row0HeightDp = landscapeLayout.rowHeightDp[0];
+                hasSecondRow = landscapeLayout.rowCount > 1;
+                row1ShiftDp = hasSecondRow ? landscapeLayout.rowShiftDp[1] : 0f;
+                row1TopDp = hasSecondRow ? landscapeLayout.rowTopDp[1] : 0f;
+                row1WidthDp = hasSecondRow ? landscapeLayout.rowWidthDp[1] : 0f;
+                row1HeightDp = hasSecondRow ? landscapeLayout.rowHeightDp[1] : 0f;
+                buttonDx = landscapeLayout.buttonDxDp;
+                buttonTop = landscapeLayout.buttonTopDp;
+                buttonTouch = landscapeLayout.buttonTouchSizeDp;
+            } else {
+                row0ShiftDp = 0f;
+                row0TopDp = topPx / d;
+                row0WidthDp = computeCapsuleWidthDp(true, visibleCount);
+                row0HeightDp = HISTORY_PILL_HEIGHT_DP;
+                hasSecondRow = false;
+                row1ShiftDp = 0f;
+                row1TopDp = 0f;
+                row1WidthDp = 0f;
+                row1HeightDp = 0f;
+                buttonDx = computeButtonCenterOffsetsDp(true, visibleCount);
+                buttonTop = new float[visibleCount];
+                buttonTouch = new float[visibleCount];
+                float uprightBtnTop = row0TopDp + (HISTORY_PILL_HEIGHT_DP - HISTORY_BUTTON_TOUCH_DP) * 0.5f;
+                for (int i = 0; i < visibleCount; i++) {
+                    buttonTop[i] = uprightBtnTop;
+                    buttonTouch[i] = HISTORY_BUTTON_TOUCH_DP;
+                }
+            }
 
             boolean showBookmark = (mask & MASK_BOOKMARK) != 0;
             boolean showSearch = (mask & MASK_SEARCH) != 0;
             boolean showVip = (mask & MASK_VIP) != 0;
             boolean showGhost = (mask & MASK_GHOST_VIEW) != 0;
 
-            float[] offsets = computeButtonCenterOffsetsDp(true, visibleCount);
-            for (int i = 0; i < offsets.length; i++) {
-                offsets[i] += shiftDp;
-            }
-
             int slot = 0;
-            final float bmDx = showBookmark ? offsets[slot++] : 0f;
-            final float searchDx = showSearch ? offsets[slot++] : 0f;
-            final float vipDx = showVip ? offsets[slot++] : 0f;
-            final float ghostDx = showGhost ? offsets[slot++] : 0f;
-            final float exportDx = showExport ? offsets[slot++] : 0f;
-            final float metadataDx = showMetadata ? offsets[slot++] : 0f;
-            final float shuffleDx = showShuffle ? offsets[slot] : 0f;
+            final int bmSlot = showBookmark ? slot++ : -1;
+            final int searchSlot = showSearch ? slot++ : -1;
+            final int vipSlot = showVip ? slot++ : -1;
+            final int ghostSlot = showGhost ? slot++ : -1;
+            final int exportSlot = showExport ? slot++ : -1;
+            final int metadataSlot = showMetadata ? slot++ : -1;
+            final int shuffleSlot = showShuffle ? slot : -1;
 
             LocketHistoryBridge.FilterState filter = LocketHistoryBridge.getFilter();
             boolean bmMode = searchBookmarksActive && filter != null && filter.bookmarkedOnly;
@@ -574,8 +758,15 @@ public final class LocketQuickActionPill {
 
             LocketComposeBridge.composeGroup(composer, GROUP_HISTORY_CAPSULE, () -> {
                 if (visibleCount > 0) {
-                    emitCapsule(composer, boxScope, shiftDp, pillTopDp, capsuleW, HISTORY_PILL_HEIGHT_DP, HISTORY_RADIUS_DP,
-                            COLOR_HISTORY_BG, COLOR_HISTORY_STROKE, 1f, activeFadeState);
+                    emitCapsule(composer, boxScope, row0ShiftDp, row0TopDp, row0WidthDp, row0HeightDp,
+                            HISTORY_RADIUS_DP, COLOR_HISTORY_BG, COLOR_HISTORY_STROKE, 1f, activeFadeState);
+                }
+            });
+
+            LocketComposeBridge.composeGroup(composer, GROUP_HISTORY_CAPSULE_SECOND, () -> {
+                if (hasSecondRow) {
+                    emitCapsule(composer, boxScope, row1ShiftDp, row1TopDp, row1WidthDp, row1HeightDp,
+                            HISTORY_RADIUS_DP, COLOR_HISTORY_BG, COLOR_HISTORY_STROKE, 1f, activeFadeState);
                 }
             });
 
@@ -588,9 +779,9 @@ public final class LocketQuickActionPill {
                     emitIconButton(
                             composer,
                             boxScope,
-                            bmDx,
-                            btnTopDp,
-                            HISTORY_BUTTON_TOUCH_DP,
+                            buttonDx[bmSlot],
+                            buttonTop[bmSlot],
+                            buttonTouch[bmSlot],
                             LocketStrings.t("locket.bookmark"),
                             allowClicks,
                             () -> {
@@ -622,9 +813,9 @@ public final class LocketQuickActionPill {
                     emitIconButton(
                             composer,
                             boxScope,
-                            searchDx,
-                            btnTopDp,
-                            HISTORY_BUTTON_TOUCH_DP,
+                            buttonDx[searchSlot],
+                            buttonTop[searchSlot],
+                            buttonTouch[searchSlot],
                             LocketStrings.t("locket.search_history"),
                             allowClicks,
                             () -> {
@@ -652,9 +843,9 @@ public final class LocketQuickActionPill {
                     emitIconButton(
                             composer,
                             boxScope,
-                            vipDx,
-                            btnTopDp,
-                            HISTORY_BUTTON_TOUCH_DP,
+                            buttonDx[vipSlot],
+                            buttonTop[vipSlot],
+                            buttonTouch[vipSlot],
                             LocketStrings.t("locket.add_to_vip_auto_save"),
                             allowClicks,
                             null,
@@ -678,9 +869,9 @@ public final class LocketQuickActionPill {
                     emitIconButton(
                             composer,
                             boxScope,
-                            ghostDx,
-                            btnTopDp,
-                            HISTORY_BUTTON_TOUCH_DP,
+                            buttonDx[ghostSlot],
+                            buttonTop[ghostSlot],
+                            buttonTouch[ghostSlot],
                             momentViewed
                                     ? LocketStrings.t("locket.marked_as_viewed")
                                     : LocketStrings.t("locket.mark_as_viewed"),
@@ -703,8 +894,9 @@ public final class LocketQuickActionPill {
 
             LocketComposeBridge.composeGroup(composer, GROUP_HISTORY_EXPORT_ANIMATION, () -> {
                 if (showExport) {
-                    emitIconButton(composer, boxScope, exportDx, btnTopDp, HISTORY_BUTTON_TOUCH_DP,
-                            LocketStrings.t("locket.animation_export"), allowClicks, null, () -> {
+                    emitIconButton(composer, boxScope, buttonDx[exportSlot], buttonTop[exportSlot],
+                            buttonTouch[exportSlot], LocketStrings.t("locket.animation_export"), allowClicks, null,
+                            () -> {
                                 if (!isZooming && !resolveIsZooming(ao7Instance)) {
                                     LocketHistoryAnimationExporter.showFormatPicker(
                                             LocketComposeBridge.getTrackedActivity(), current);
@@ -715,8 +907,9 @@ public final class LocketQuickActionPill {
 
             LocketComposeBridge.composeGroup(composer, GROUP_HISTORY_METADATA, () -> {
                 if (showMetadata) {
-                    emitIconButton(composer, boxScope, metadataDx, btnTopDp, HISTORY_BUTTON_TOUCH_DP,
-                            LocketStrings.t("locket.metadata_inspector"), allowClicks, null, () -> {
+                    emitIconButton(composer, boxScope, buttonDx[metadataSlot], buttonTop[metadataSlot],
+                            buttonTouch[metadataSlot], LocketStrings.t("locket.metadata_inspector"), allowClicks, null,
+                            () -> {
                                 if (!isZooming && !resolveIsZooming(ao7Instance)) {
                                     onMetadataTap(current);
                                 }
@@ -726,8 +919,9 @@ public final class LocketQuickActionPill {
 
             LocketComposeBridge.composeGroup(composer, GROUP_HISTORY_SHUFFLE, () -> {
                 if (showShuffle) {
-                    emitIconButton(composer, boxScope, shuffleDx, btnTopDp, HISTORY_BUTTON_TOUCH_DP,
-                            LocketStrings.t("locket.random_memory_shuffle"), allowClicks, null, () -> {
+                    emitIconButton(composer, boxScope, buttonDx[shuffleSlot], buttonTop[shuffleSlot],
+                            buttonTouch[shuffleSlot], LocketStrings.t("locket.random_memory_shuffle"), allowClicks,
+                            null, () -> {
                                 if (!isZooming && !resolveIsZooming(ao7Instance)
                                         && LocketSettings.HISTORY_SEARCH_BOOKMARKS.isActive()
                                         && !interceptActionForTest("shuffle_tap")) {

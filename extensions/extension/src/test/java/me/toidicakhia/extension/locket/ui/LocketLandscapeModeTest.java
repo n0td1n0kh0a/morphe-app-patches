@@ -4,9 +4,11 @@ import static android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE;
 import static android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT;
 import static android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
 import static android.content.pm.ActivityInfo.SCREEN_ORIENTATION_USER;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import android.app.Activity;
@@ -15,6 +17,7 @@ import android.content.res.Resources;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Bundle;
+import android.util.DisplayMetrics;
 import android.view.InputQueue;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
@@ -34,6 +37,7 @@ class LocketLandscapeModeTest {
 
     private static final class StubResources extends Resources {
         Configuration config;
+        DisplayMetrics metrics;
 
         StubResources() {
             super(null, null, null);
@@ -42,6 +46,11 @@ class LocketLandscapeModeTest {
         @Override
         public Configuration getConfiguration() {
             return config;
+        }
+
+        @Override
+        public DisplayMetrics getDisplayMetrics() {
+            return metrics;
         }
     }
 
@@ -322,5 +331,74 @@ class LocketLandscapeModeTest {
         assertEquals(720f, LocketLandscapeMode.fitHistorySquare(Float.POSITIVE_INFINITY, 720f, 24f, 42f, 16f));
         assertEquals(720f, LocketLandscapeMode.fitHistorySquare(360f, 720f, Float.NaN, 42f, 16f));
         assertEquals(720f, LocketLandscapeMode.fitHistorySquare(0f, 720f, 24f, 42f, 16f));
+    }
+
+    @Test
+    void rotatingCompactPhoneDoesNotOscillateBackToPortraitWhenConfigShrinksBelow300dp() {
+        // Confirm the old Configuration-only check would have dropped below 300dp in landscape.
+        assertTrue(LocketLandscapeMode.shouldUnlockAppWide(320, 568, false));
+        assertFalse(LocketLandscapeMode.shouldUnlockAppWide(592, 296, false));
+
+        // Full window is 640x320dp (portrait 320x640dp, landscape 640x320dp) at density 2.0.
+        StubActivity activity = newActivity(320, 568, Configuration.ORIENTATION_PORTRAIT, true);
+        StubResources res = (StubResources) activity.resources;
+        DisplayMetrics metrics = TestReflect.allocateInstance(DisplayMetrics.class);
+        metrics.density = 2f;
+        metrics.widthPixels = 640;   // 320dp
+        metrics.heightPixels = 1280; // 640dp
+        res.metrics = metrics;
+
+        assertArrayEquals(new float[] {320f, 640f}, LocketLandscapeScreen.windowSizeDp(activity), 0.01f);
+
+        LocketLandscapeMode.install(activity);
+        assertEquals(SCREEN_ORIENTATION_USER, activity.requestedOrientation);
+        assertEquals(List.of(SCREEN_ORIENTATION_USER), activity.orientationHistory);
+
+        // Rotate to landscape: Configuration shrinks to 592x296dp (excluding system bars),
+        // while full window bounds swap cleanly to 640x320dp.
+        res.config.screenWidthDp = 592;
+        res.config.screenHeightDp = 296;
+        res.config.orientation = Configuration.ORIENTATION_LANDSCAPE;
+        metrics.widthPixels = 1280; // 640dp
+        metrics.heightPixels = 640; // 320dp
+
+        assertArrayEquals(new float[] {640f, 320f}, LocketLandscapeScreen.windowSizeDp(activity), 0.01f);
+
+        LocketLandscapeMode.updateOrientation(activity);
+        assertEquals(SCREEN_ORIENTATION_USER, activity.requestedOrientation);
+        assertEquals(List.of(SCREEN_ORIENTATION_USER), activity.orientationHistory,
+                "Portrait must NOT be requested again after rotating to landscape");
+
+        // Direct package-private seam also stays unlocked with 640x320dp even when DisplayMetrics is absent.
+        res.metrics = null;
+        assertNull(LocketLandscapeScreen.windowSizeDp(activity));
+        LocketLandscapeMode.updateOrientation(activity, new float[] {640f, 320f});
+        assertEquals(SCREEN_ORIENTATION_USER, activity.requestedOrientation);
+        assertEquals(List.of(SCREEN_ORIENTATION_USER), activity.orientationHistory);
+
+        // And when windowSizeDp is null, Configuration fallback still applies cleanly.
+        LocketLandscapeMode.updateOrientation(activity, null);
+        assertEquals(SCREEN_ORIENTATION_PORTRAIT, activity.requestedOrientation);
+    }
+
+    @Test
+    void windowSizeDpGuardsNullDeadAndInvalidMetrics() {
+        assertNull(LocketLandscapeScreen.windowSizeDp(null));
+
+        StubActivity dead = newActivity(320, 568, Configuration.ORIENTATION_PORTRAIT, false);
+        dead.destroyed = true;
+        assertNull(LocketLandscapeScreen.windowSizeDp(dead));
+
+        StubActivity zeroDensity = newActivity(320, 568, Configuration.ORIENTATION_PORTRAIT, false);
+        DisplayMetrics bad = TestReflect.allocateInstance(DisplayMetrics.class);
+        bad.density = 0f;
+        bad.widthPixels = 1280;
+        bad.heightPixels = 640;
+        ((StubResources) zeroDensity.resources).metrics = bad;
+        assertNull(LocketLandscapeScreen.windowSizeDp(zeroDensity));
+
+        bad.density = 2f;
+        bad.widthPixels = 0;
+        assertNull(LocketLandscapeScreen.windowSizeDp(zeroDensity));
     }
 }

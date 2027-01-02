@@ -394,7 +394,7 @@ public final class LocketSheetComponents {
      * Applies responsive width capping on wide displays (>= 600 dp). Returns {@code true} when
      * horizontal safe-area margins were applied directly to the sheet layout params.
      */
-    private static boolean applyResponsiveSheetLayout(View hostView, View sheet, int leftInset, int rightInset) {
+    static boolean applyResponsiveSheetLayout(View hostView, View sheet, int leftInset, int rightInset) {
         if (hostView == null || sheet == null || LocketSplitPane.shouldSplit(sheet)) {
             return false;
         }
@@ -414,23 +414,28 @@ public final class LocketSheetComponents {
         FrameLayout.LayoutParams flp = (FrameLayout.LayoutParams) rawLp;
         if (widthDp >= 600f) {
             int usableWidth = Math.max(0, dm.widthPixels - safeLeft - safeRight);
-            int cappedWidth = Math.min(usableWidth, Math.round(560f * density));
-            int targetGravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+            int cappedWidth = Math.min(usableWidth > 0 ? usableWidth : dm.widthPixels, Math.round(560f * density));
+            int targetGravity = Gravity.BOTTOM | Gravity.LEFT;
+            int targetLeftMargin = safeLeft + Math.max(0, (usableWidth - cappedWidth) / 2);
             if (flp.width != cappedWidth
                     || flp.gravity != targetGravity
-                    || flp.leftMargin != safeLeft
-                    || flp.rightMargin != safeRight) {
+                    || flp.leftMargin != targetLeftMargin
+                    || flp.rightMargin != 0) {
                 flp.width = cappedWidth;
                 flp.gravity = targetGravity;
-                flp.leftMargin = safeLeft;
-                flp.rightMargin = safeRight;
+                flp.leftMargin = targetLeftMargin;
+                flp.rightMargin = 0;
                 sheet.setLayoutParams(flp);
             }
             return true;
         }
-        if (flp.width > 0 || flp.leftMargin != 0 || flp.rightMargin != 0) {
+        int narrowGravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+        if (flp.width != ViewGroup.LayoutParams.MATCH_PARENT
+                || flp.gravity != narrowGravity
+                || flp.leftMargin != 0
+                || flp.rightMargin != 0) {
             flp.width = ViewGroup.LayoutParams.MATCH_PARENT;
-            flp.gravity = Gravity.BOTTOM;
+            flp.gravity = narrowGravity;
             flp.leftMargin = 0;
             flp.rightMargin = 0;
             sheet.setLayoutParams(flp);

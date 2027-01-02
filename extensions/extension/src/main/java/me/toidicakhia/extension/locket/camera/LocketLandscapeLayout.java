@@ -30,6 +30,7 @@ public final class LocketLandscapeLayout {
 
     public static final float MARGIN_DP = 12f;
     static final float ROUND_BUTTON_DP = 44f;
+    static final float EDIT_BUTTON_DP = 48f;
     static final float SIDE_BUTTON_DP = 52f;
     static final float DOCK_HEIGHT_DP = 54f;
     static final float DOCK_MAX_WIDTH_DP = 204f;
@@ -88,6 +89,8 @@ public final class LocketLandscapeLayout {
     public final float[] recipients;
     /** Review-screen save button at the top-right of the right rail. */
     public final float[] sendSave;
+    /** Review-screen edit button in the right rail, clearing both save and captions. */
+    public final float[] sendEdit;
     /** Flip in the camera, captions in review. */
     public final float[] upper;
     /** Shutter in the camera, send in review. */
@@ -152,6 +155,18 @@ public final class LocketLandscapeLayout {
         float saveMargin = Math.min(MARGIN_DP, Math.max(0f, (rail - SIDE_BUTTON_DP) / 2f - ROUND_BUTTON_DP - 4f));
         sendSave = new float[] {rightRail[2] - saveMargin - ROUND_BUTTON_DP, top, rightRail[2] - saveMargin,
                 top + ROUND_BUTTON_DP};
+        float editRight = sendSave[0] - 4f;
+        float editLeft = editRight - EDIT_BUTTON_DP;
+        float editTop = Math.max(insetTop,
+                Math.min(bottom - EDIT_BUTTON_DP, center(sendSave[1], sendSave[3]) - EDIT_BUTTON_DP / 2f));
+        float editBottom = editTop + EDIT_BUTTON_DP;
+        if (editLeft < rightRail[0] || (editLeft < upper[2] + 4f && editBottom > upper[1])) {
+            editLeft = rightRail[0] + 2f;
+            editTop = Math.max(insetTop, top);
+            editRight = editLeft + EDIT_BUTTON_DP;
+            editBottom = editTop + EDIT_BUTTON_DP;
+        }
+        sendEdit = new float[] {editLeft, editTop, editRight, editBottom};
     }
 
     public static LocketLandscapeLayout of(float width, float height, float insetLeft, float insetTop, float insetRight,

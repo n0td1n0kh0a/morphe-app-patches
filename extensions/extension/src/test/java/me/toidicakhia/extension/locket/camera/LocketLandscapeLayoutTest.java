@@ -61,8 +61,8 @@ final class LocketLandscapeLayoutTest {
             assertApart(p, at + " History", l.viewfinder, l.profile, l.rollcall, l.friends, l.dock, l.byline, l.reply);
             assertApart(p, at + " History label", l.viewfinder, l.profile, l.rollcall, l.friends, l.historyLabel,
                     l.dock);
-            assertApart(p, at + " Review", l.viewfinder, l.sendHeader, l.recipients, l.sendSave, l.upper, l.main,
-                    l.lower);
+            assertApart(p, at + " Review", l.viewfinder, l.sendHeader, l.recipients, l.sendSave, l.sendEdit, l.upper,
+                    l.main, l.lower);
         }
     }
 
@@ -198,6 +198,21 @@ final class LocketLandscapeLayoutTest {
             assertEquals(l.rightRail[1], l.sendSave[1], EPS, at + " sendSave top");
             assertTrue(l.sendSave[0] >= l.upper[2] - EPS, at + " sendSave clears upper horizontally");
             assertTrue(l.sendSave[3] <= l.main[1] + EPS, at + " sendSave above main");
+
+            assertValidRect(l.sendEdit, at + " sendEdit valid");
+            assertEquals(LocketLandscapeLayout.EDIT_BUTTON_DP, rectWidth(l.sendEdit), EPS, at + " sendEdit width");
+            assertEquals(LocketLandscapeLayout.EDIT_BUTTON_DP, rectHeight(l.sendEdit), EPS, at + " sendEdit height");
+            assertTrue(l.sendEdit[0] >= l.rightRail[0] - EPS && l.sendEdit[2] <= l.rightRail[2] + EPS,
+                    at + " sendEdit horizontally inside rightRail");
+            assertTrue(l.sendEdit[1] >= p[3] - EPS && l.sendEdit[3] <= l.rightRail[3] + EPS,
+                    at + " sendEdit vertically inside safe area");
+            assertTrue(l.sendEdit[3] <= l.main[1] + EPS, at + " sendEdit above main");
+            assertTrue(l.sendEdit[2] <= l.sendSave[0] + EPS, at + " sendEdit left of sendSave");
+            boolean editClearsUpper = l.sendEdit[2] <= l.upper[0] + EPS
+                    || l.sendEdit[0] >= l.upper[2] - EPS
+                    || l.sendEdit[3] <= l.upper[1] + EPS
+                    || l.sendEdit[1] >= l.upper[3] - EPS;
+            assertTrue(editClearsUpper, at + " sendEdit clears upper");
 
             assertEquals(rightCenter, centerX(l.upper), EPS, at + " upper centered");
             assertEquals(rightCenter, centerX(l.main), EPS, at + " main centered");
@@ -461,7 +476,7 @@ final class LocketLandscapeLayoutTest {
         String[] names = {
             "viewfinder", "leftRail", "rightRail", "profile", "rollcall", "friends", "history", "historyLabel",
             "dock", "page", "calendar", "list", "detail", "sheet", "accessories", "byline", "reply", "replyBox",
-            "sendHeader", "recipients", "sendSave", "upper", "main", "lower",
+            "sendHeader", "recipients", "sendSave", "sendEdit", "upper", "main", "lower",
         };
         float[][] ra = allRects(a);
         float[][] rb = allRects(b);
@@ -478,7 +493,7 @@ final class LocketLandscapeLayoutTest {
         return new float[][] {
             l.viewfinder, l.leftRail, l.rightRail, l.profile, l.rollcall, l.friends, l.history, l.historyLabel,
             l.dock, l.page, l.calendar, l.list, l.detail, l.sheet, l.accessories, l.byline, l.reply, l.replyBox,
-            l.sendHeader, l.recipients, l.sendSave, l.upper, l.main, l.lower,
+            l.sendHeader, l.recipients, l.sendSave, l.sendEdit, l.upper, l.main, l.lower,
         };
     }
 }

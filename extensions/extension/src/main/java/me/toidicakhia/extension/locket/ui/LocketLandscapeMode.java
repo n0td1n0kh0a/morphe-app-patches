@@ -117,12 +117,14 @@ public final class LocketLandscapeMode {
         updateOrientation(activity);
     }
 
-    static boolean shouldUnlockAppWide(int screenWidthDp, int screenHeightDp, boolean coverLayout) {
-        if (coverLayout || screenWidthDp <= 0 || screenHeightDp <= 0) {
+    static boolean shouldUnlockAppWide(float screenWidthDp, float screenHeightDp, boolean coverLayout) {
+        if (coverLayout
+                || !Float.isFinite(screenWidthDp) || !Float.isFinite(screenHeightDp)
+                || screenWidthDp <= 0f || screenHeightDp <= 0f) {
             return false;
         }
-        int longSide = Math.max(screenWidthDp, screenHeightDp);
-        int shortSide = Math.min(screenWidthDp, screenHeightDp);
+        float longSide = Math.max(screenWidthDp, screenHeightDp);
+        float shortSide = Math.min(screenWidthDp, screenHeightDp);
         return LocketLandscapeLayout.fits(longSide, shortSide);
     }
 
@@ -131,12 +133,36 @@ public final class LocketLandscapeMode {
             return;
         }
         try {
-            Resources resources = activity.getResources();
-            Configuration configuration = resources != null ? resources.getConfiguration() : null;
-            if (configuration == null) {
-                return;
+            updateOrientation(activity, LocketLandscapeScreen.windowSizeDp(activity));
+        } catch (RuntimeException error) {
+            LocketLogger.w(TAG, "Unable to update screen orientation", error);
+        }
+    }
+
+    static void updateOrientation(Activity activity, float[] windowSizeDp) {
+        if (!isInstalledOn(activity) || !LocketUiKit.isActivityAlive(activity) || orientation == null) {
+            return;
+        }
+        try {
+            float widthDp;
+            float heightDp;
+            if (windowSizeDp != null && windowSizeDp.length >= 2
+                    && Float.isFinite(windowSizeDp[0]) && Float.isFinite(windowSizeDp[1])
+                    && windowSizeDp[0] > 0f && windowSizeDp[1] > 0f) {
+                widthDp = windowSizeDp[0];
+                heightDp = windowSizeDp[1];
+            } else {
+                Resources resources = activity.getResources();
+                Configuration configuration = resources != null ? resources.getConfiguration() : null;
+                if (configuration == null) {
+                    return;
+                }
+                widthDp = configuration.screenWidthDp;
+                heightDp = configuration.screenHeightDp;
             }
-            boolean everywhere = shouldUnlockAppWide(configuration.screenWidthDp, configuration.screenHeightDp,
+            float longSide = Math.max(widthDp, heightDp);
+            float shortSide = Math.min(widthDp, heightDp);
+            boolean everywhere = shouldUnlockAppWide(longSide, shortSide,
                     LocketCompactPreviewScale.isCoverLayout());
             orientation.update(everywhere || historyVisible, photoEditorVisible,
                     activity::getRequestedOrientation, activity::setRequestedOrientation);

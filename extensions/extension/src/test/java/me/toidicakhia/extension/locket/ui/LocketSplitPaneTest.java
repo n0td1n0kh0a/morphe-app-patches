@@ -445,6 +445,48 @@ final class LocketSplitPaneTest {
         return dialog;
     }
 
+    /**
+     * Mirrors Android {@code FrameLayout.layoutChildren} horizontal placement for LTR parents with
+     * zero horizontal padding. Returns {@code [childLeft, childRight]}.
+     */
+    private static int[] layoutHorizontalInFrame(int parentWidth, FrameLayout.LayoutParams lp) {
+        int childWidth = lp.width == ViewGroup.LayoutParams.MATCH_PARENT
+                ? Math.max(0, parentWidth - lp.leftMargin - lp.rightMargin)
+                : lp.width;
+        int gravity = lp.gravity == FrameLayout.LayoutParams.UNSPECIFIED_GRAVITY
+                ? (Gravity.TOP | Gravity.LEFT)
+                : lp.gravity;
+        int childLeft;
+        switch (gravity & Gravity.HORIZONTAL_GRAVITY_MASK) {
+            case Gravity.CENTER_HORIZONTAL:
+                childLeft = ((parentWidth - childWidth) / 2) + lp.leftMargin - lp.rightMargin;
+                break;
+            case Gravity.RIGHT:
+                childLeft = parentWidth - childWidth - lp.rightMargin;
+                break;
+            case Gravity.LEFT:
+            default:
+                childLeft = lp.leftMargin;
+                break;
+        }
+        return new int[] {childLeft, childLeft + childWidth};
+    }
+
+    private static void assertCenteredWithinSafeArea(int screenWidth, int safeLeft, int safeRight,
+            FrameLayout.LayoutParams params) {
+        int[] bounds = layoutHorizontalInFrame(screenWidth, params);
+        int safeRightEdge = screenWidth - safeRight;
+        assertTrue(bounds[0] >= safeLeft,
+                "Child left " + bounds[0] + " intrudes into left safe inset " + safeLeft);
+        assertTrue(bounds[1] <= safeRightEdge,
+                "Child right " + bounds[1] + " exceeds right safe edge " + safeRightEdge);
+        int leftGap = bounds[0] - safeLeft;
+        int rightGap = safeRightEdge - bounds[1];
+        assertTrue(Math.abs(leftGap - rightGap) <= 1,
+                "Child should be centered inside safe area [" + safeLeft + ", " + safeRightEdge
+                        + "] but laid out at [" + bounds[0] + ", " + bounds[1] + "]");
+    }
+
     @AfterEach
     void tearDown() {
         LocketSplitPane.setMasterDialog(null);
@@ -500,12 +542,16 @@ final class LocketSplitPaneTest {
         assertFalse(LocketSplitPane.hasShowingMaster());
         assertFalse(LocketSplitPane.apply(backdrop, sheet, 110, 0, 126, 63, 0, 30, 0, 60));
 
-        // Standalone sheet on wide landscape phone still gets tablet-max-width cap and safe-area margins.
+        // Standalone sheet on wide landscape phone still gets tablet-max-width cap centered inside safe area.
         assertTrue(LocketBottomSheetChrome.applyTabletMaxWidth(sheet, 110, 126));
-        assertEquals(Math.round(640 * 3f), params.width);
-        assertEquals(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, params.gravity);
-        assertEquals(110, params.leftMargin);
-        assertEquals(126, params.rightMargin);
+        int screenWidthPx = landscape.getResources().getDisplayMetrics().widthPixels;
+        int cappedWidth = Math.round(640 * 3f);
+        int expectedLeftMargin = 110 + ((screenWidthPx - 110 - 126 - cappedWidth) / 2);
+        assertEquals(cappedWidth, params.width);
+        assertEquals(Gravity.BOTTOM | Gravity.LEFT, params.gravity);
+        assertEquals(expectedLeftMargin, params.leftMargin);
+        assertEquals(0, params.rightMargin);
+        assertCenteredWithinSafeArea(screenWidthPx, 110, 126, params);
         // Compact landscape top margin caps 48dp -> 10dp when heightDp < 520.
         assertEquals(Math.round(10 * 3f), LocketBottomSheetChrome.effectiveTopMarginPx(backdrop, Math.round(48 * 3f)));
     }
@@ -520,8 +566,113 @@ final class LocketSplitPaneTest {
 
         assertTrue(LocketBottomSheetChrome.applyTabletMaxWidth(sheet, 100, 120));
         assertEquals(1080, params.width);
+        assertEquals(Gravity.BOTTOM | Gravity.LEFT, params.gravity);
         assertEquals(100, params.leftMargin);
-        assertEquals(120, params.rightMargin);
+        assertEquals(0, params.rightMargin);
+        assertArrayEquals(new int[] {100, 1180}, layoutHorizontalInFrame(1300, params));
+        assertCenteredWithinSafeArea(1300, 100, 120, params);
+    }
+
+    @Test
+    void cappedSheetsStayStrictlyInsideAsymmetricCutoutSafeAreaForChromeAndComponents() {
+        // Confirm our FrameLayout.onLayout helper reproduces the CENTER_HORIZONTAL margin-shift bug:
+        // on 1300px with 100px left / 120px right insets, CENTER_HORIZONTAL lays out 1080px at [90, 1170].
+        FrameLayout.LayoutParams buggyCenter = newFrameParams(
+                1080, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 0);
+        buggyCenter.leftMargin = 100;
+        buggyCenter.rightMargin = 120;
+        assertArrayEquals(new int[] {90, 1170}, layoutHorizontalInFrame(1300, buggyCenter));
+
+        int[][] asymmetricCases = {
+            // {widthDp, heightDp, densityInt, leftInset, rightInset}
+            {650, 360, 2, 100, 120}, // 1300px: usable = 1080px < both 640dp (1280) and 560dp (1120) caps
+            {800, 411, 3, 132, 0},   // 2400px: left display cutout only
+            {800, 411, 3, 0, 132},   // 2400px: right display cutout only
+        };
+        for (int[] c : asymmetricCases) {
+            int widthDp = c[0];
+            int heightDp = c[1];
+            float density = c[2];
+            int safeLeft = c[3];
+            int safeRight = c[4];
+            int screenWidth = Math.round(widthDp * density);
+            int usableWidth = screenWidth - safeLeft - safeRight;
+            StubContext ctx = newContext(widthDp, heightDp, density);
+            StubView host = newView(ctx, null);
+
+            // 1. LocketBottomSheetChrome.applyTabletMaxWidth
+            FrameLayout.LayoutParams chromeLp = newFrameParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM, 0);
+            StubView chromeSheet = newView(ctx, chromeLp);
+            assertTrue(LocketBottomSheetChrome.applyTabletMaxWidth(chromeSheet, safeLeft, safeRight));
+            int expectedChromeW = Math.min(usableWidth, Math.round(640 * density));
+            assertEquals(expectedChromeW, chromeLp.width);
+            assertEquals(Gravity.BOTTOM | Gravity.LEFT, chromeLp.gravity);
+            assertEquals(safeLeft + (usableWidth - expectedChromeW) / 2, chromeLp.leftMargin);
+            assertEquals(0, chromeLp.rightMargin);
+            assertCenteredWithinSafeArea(screenWidth, safeLeft, safeRight, chromeLp);
+
+            // 2. LocketSheetComponents.applyResponsiveSheetLayout
+            FrameLayout.LayoutParams compLp = newFrameParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM, 0);
+            StubView compSheet = newView(ctx, compLp);
+            assertTrue(LocketSheetComponents.applyResponsiveSheetLayout(host, compSheet, safeLeft, safeRight));
+            int expectedCompW = Math.min(usableWidth, Math.round(560 * density));
+            assertEquals(expectedCompW, compLp.width);
+            assertEquals(Gravity.BOTTOM | Gravity.LEFT, compLp.gravity);
+            assertEquals(safeLeft + (usableWidth - expectedCompW) / 2, compLp.leftMargin);
+            assertEquals(0, compLp.rightMargin);
+            assertCenteredWithinSafeArea(screenWidth, safeLeft, safeRight, compLp);
+        }
+
+        // 1-arg applyTabletMaxWidth delegates to (0, 0) and centers cleanly on 2400px wide window.
+        StubContext wideCtx = newContext(800, 411, 3f);
+        FrameLayout.LayoutParams oneArgLp = newFrameParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM, 0);
+        StubView oneArgSheet = newView(wideCtx, oneArgLp);
+        LocketBottomSheetChrome.applyTabletMaxWidth(oneArgSheet);
+        assertEquals(1920, oneArgLp.width);
+        assertEquals(Gravity.BOTTOM | Gravity.LEFT, oneArgLp.gravity);
+        assertEquals(240, oneArgLp.leftMargin);
+        assertEquals(0, oneArgLp.rightMargin);
+        assertArrayEquals(new int[] {240, 2160}, layoutHorizontalInFrame(2400, oneArgLp));
+
+        // 600dp threshold with asymmetric cutout in LocketSheetComponents stays inside [132, 1200].
+        StubContext thresholdCtx = newContext(600, 360, 2f);
+        StubView thresholdHost = newView(thresholdCtx, null);
+        FrameLayout.LayoutParams thresholdLp = newFrameParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM, 0);
+        StubView thresholdSheet = newView(thresholdCtx, thresholdLp);
+        assertTrue(LocketSheetComponents.applyResponsiveSheetLayout(thresholdHost, thresholdSheet, 132, 0));
+        assertEquals(1068, thresholdLp.width);
+        assertArrayEquals(new int[] {132, 1200}, layoutHorizontalInFrame(1200, thresholdLp));
+        assertCenteredWithinSafeArea(1200, 132, 0, thresholdLp);
+
+        // Rotating from wide back to narrow portrait restores MATCH_PARENT + CENTER_HORIZONTAL + 0 margins.
+        StubResources res = (StubResources) wideCtx.getResources();
+        res.config.screenWidthDp = 411;
+        res.config.screenHeightDp = 914;
+        res.metrics.widthPixels = Math.round(411 * 3f);
+        res.metrics.heightPixels = Math.round(914 * 3f);
+
+        assertFalse(LocketBottomSheetChrome.applyTabletMaxWidth(oneArgSheet, 0, 0));
+        assertEquals(ViewGroup.LayoutParams.MATCH_PARENT, oneArgLp.width);
+        assertEquals(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, oneArgLp.gravity);
+        assertEquals(0, oneArgLp.leftMargin);
+        assertEquals(0, oneArgLp.rightMargin);
+        assertArrayEquals(new int[] {0, 1233}, layoutHorizontalInFrame(1233, oneArgLp));
+
+        StubView narrowHost = newView(wideCtx, null);
+        FrameLayout.LayoutParams compNarrowLp = newFrameParams(
+                1680, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.LEFT, 0);
+        compNarrowLp.leftMargin = 426;
+        StubView compNarrowSheet = newView(wideCtx, compNarrowLp);
+        assertFalse(LocketSheetComponents.applyResponsiveSheetLayout(narrowHost, compNarrowSheet, 0, 0));
+        assertEquals(ViewGroup.LayoutParams.MATCH_PARENT, compNarrowLp.width);
+        assertEquals(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, compNarrowLp.gravity);
+        assertEquals(0, compNarrowLp.leftMargin);
+        assertEquals(0, compNarrowLp.rightMargin);
+        assertArrayEquals(new int[] {0, 1233}, layoutHorizontalInFrame(1233, compNarrowLp));
     }
 
     @Test

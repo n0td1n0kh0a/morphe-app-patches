@@ -121,9 +121,13 @@ public final class LocketBottomSheetChrome {
         boolean horizontalMarginsApplied = false;
         if (lp instanceof FrameLayout.LayoutParams) {
             FrameLayout.LayoutParams flp = (FrameLayout.LayoutParams) lp;
-            int desiredGravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-            int desiredLeftMargin = wide ? safeLeft : 0;
-            int desiredRightMargin = wide ? safeRight : 0;
+            int desiredGravity = wide
+                    ? (Gravity.BOTTOM | Gravity.LEFT)
+                    : (Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+            int desiredLeftMargin = wide
+                    ? safeLeft + Math.max(0, (usableWidth - desiredWidth) / 2)
+                    : 0;
+            int desiredRightMargin = 0;
             if (flp.gravity != desiredGravity
                     || flp.leftMargin != desiredLeftMargin
                     || flp.rightMargin != desiredRightMargin) {
