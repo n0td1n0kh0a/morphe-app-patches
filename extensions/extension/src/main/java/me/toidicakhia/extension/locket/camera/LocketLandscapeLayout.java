@@ -108,17 +108,22 @@ public final class LocketLandscapeLayout {
         float rail = (safeWidth - side) / 2f;
         float top = insetTop + (safeHeight - side) / 2f;
         float bottom = top + side;
+        // When opposing horizontal insets narrow the square viewfinder on compact phones, the side
+        // rails still span the full safe height so stacked controls never collide.
+        float railHeight = Math.max(side, Math.max(0f, safeHeight - 2 * MARGIN_DP));
+        float railTop = insetTop + (safeHeight - railHeight) / 2f;
+        float railBottom = railTop + railHeight;
         viewfinder = new float[] {insetLeft + rail, top, insetLeft + rail + side, bottom};
-        leftRail = new float[] {insetLeft, top, viewfinder[0], bottom};
-        rightRail = new float[] {viewfinder[2], top, width - insetRight, bottom};
+        leftRail = new float[] {insetLeft, railTop, viewfinder[0], railBottom};
+        rightRail = new float[] {viewfinder[2], railTop, width - insetRight, railBottom};
 
         float leftCenter = center(leftRail[0], leftRail[2]);
         float pair = ROUND_BUTTON_DP / 2f + 7f;
-        rollcall = box(leftCenter - pair, top + ROUND_BUTTON_DP / 2f, ROUND_BUTTON_DP, ROUND_BUTTON_DP);
-        profile = box(leftCenter + pair, top + ROUND_BUTTON_DP / 2f, ROUND_BUTTON_DP, ROUND_BUTTON_DP);
+        rollcall = box(leftCenter - pair, railTop + ROUND_BUTTON_DP / 2f, ROUND_BUTTON_DP, ROUND_BUTTON_DP);
+        profile = box(leftCenter + pair, railTop + ROUND_BUTTON_DP / 2f, ROUND_BUTTON_DP, ROUND_BUTTON_DP);
         float pill = Math.min(DOCK_MAX_WIDTH_DP, rail - 2 * MARGIN_DP);
         friends = box(leftCenter, rollcall[3] + 12f + ROUND_BUTTON_DP / 2f, Math.min(pill, 148f), ROUND_BUTTON_DP);
-        dock = box(leftCenter, bottom - DOCK_HEIGHT_DP / 2f, pill, DOCK_HEIGHT_DP);
+        dock = box(leftCenter, railBottom - DOCK_HEIGHT_DP / 2f, pill, DOCK_HEIGHT_DP);
         float dockGap = Math.max(0f, Math.min(12f, dock[1] - friends[3] - ACCESSORIES_HEIGHT_DP));
         history = box(leftCenter, dock[1] - dockGap - HISTORY_HEIGHT_DP / 2f, Math.min(pill, 148f), HISTORY_HEIGHT_DP);
 
@@ -139,13 +144,13 @@ public final class LocketLandscapeLayout {
         accessories = new float[] {leftCenter - pill / 2f - ACCESSORY_PADDING_DP, accessoriesTop,
                 leftCenter + pill / 2f + ACCESSORY_PADDING_DP, dock[1] + insetBottom};
         historyLabel = new float[] {leftRail[0], history[1], leftRail[2], history[3]};
-        sendHeader = box(leftCenter, top + ROUND_BUTTON_DP / 2f, Math.min(pill, 148f), ROUND_BUTTON_DP);
-        recipients = new float[] {leftRail[0] + MARGIN_DP, sendHeader[3] + 8f, leftRail[2] - MARGIN_DP, bottom};
+        sendHeader = box(leftCenter, railTop + ROUND_BUTTON_DP / 2f, Math.min(pill, 148f), ROUND_BUTTON_DP);
+        recipients = new float[] {leftRail[0] + MARGIN_DP, sendHeader[3] + 8f, leftRail[2] - MARGIN_DP, railBottom};
 
         float rightCenter = center(rightRail[0], rightRail[2]);
-        float middle = center(top, bottom);
+        float middle = center(railTop, railBottom);
         byline = box(rightCenter, middle, rail - 2 * MARGIN_DP, BYLINE_HEIGHT_DP);
-        reply = box(rightCenter, bottom - REPLY_HEIGHT_DP / 2f, rail, REPLY_HEIGHT_DP);
+        reply = box(rightCenter, railBottom - REPLY_HEIGHT_DP / 2f, rail, REPLY_HEIGHT_DP);
         replyBox = new float[] {reply[0], reply[1], reply[2], reply[3] + REPLY_DOCK_ROOM_DP + insetBottom};
         float shutter = Math.max(MIN_SHUTTER_DP, Math.min(MAX_SHUTTER_DP, side * 0.23f));
         float reach = shutter / 2f + SIDE_BUTTON_DP / 2f + Math.min(32f, side * 0.08f);
@@ -153,16 +158,16 @@ public final class LocketLandscapeLayout {
         upper = box(rightCenter, middle - reach, SIDE_BUTTON_DP, SIDE_BUTTON_DP);
         lower = box(rightCenter, middle + reach, SIDE_BUTTON_DP, SIDE_BUTTON_DP);
         float saveMargin = Math.min(MARGIN_DP, Math.max(0f, (rail - SIDE_BUTTON_DP) / 2f - ROUND_BUTTON_DP - 4f));
-        sendSave = new float[] {rightRail[2] - saveMargin - ROUND_BUTTON_DP, top, rightRail[2] - saveMargin,
-                top + ROUND_BUTTON_DP};
+        sendSave = new float[] {rightRail[2] - saveMargin - ROUND_BUTTON_DP, railTop, rightRail[2] - saveMargin,
+                railTop + ROUND_BUTTON_DP};
         float editRight = sendSave[0] - 4f;
         float editLeft = editRight - EDIT_BUTTON_DP;
         float editTop = Math.max(insetTop,
-                Math.min(bottom - EDIT_BUTTON_DP, center(sendSave[1], sendSave[3]) - EDIT_BUTTON_DP / 2f));
+                Math.min(railBottom - EDIT_BUTTON_DP, center(sendSave[1], sendSave[3]) - EDIT_BUTTON_DP / 2f));
         float editBottom = editTop + EDIT_BUTTON_DP;
         if (editLeft < rightRail[0] || (editLeft < upper[2] + 4f && editBottom > upper[1])) {
             editLeft = rightRail[0] + 2f;
-            editTop = Math.max(insetTop, top);
+            editTop = Math.max(insetTop, railTop);
             editRight = editLeft + EDIT_BUTTON_DP;
             editBottom = editTop + EDIT_BUTTON_DP;
         }

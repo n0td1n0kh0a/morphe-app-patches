@@ -163,6 +163,11 @@ public abstract class LocketBaseSheetDialog extends Dialog {
                 getTopInsetGapPx(), getMinBottomInsetPadPx(), includeImeInsets());
     }
 
+    /** Returns {@code true} once a swipe-to-dismiss animation or dialog dismissal has started. */
+    protected final boolean isSwipeDismissing() {
+        return isDismissing || dismissed;
+    }
+
     protected final void attachSwipeToDismiss(View handle) {
         if (handle == null) {
             return;

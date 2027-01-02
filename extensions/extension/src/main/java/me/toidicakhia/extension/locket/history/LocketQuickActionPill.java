@@ -702,16 +702,20 @@ public final class LocketQuickActionPill {
             final float[] buttonTouch;
 
             if (landscapeLayout != null) {
-                row0ShiftDp = landscapeLayout.rowShiftDp[0];
+                boolean isRtl = isRtlLayout(activity);
+                row0ShiftDp = directionalOffsetDp(landscapeLayout.rowShiftDp[0], isRtl);
                 row0TopDp = landscapeLayout.rowTopDp[0];
                 row0WidthDp = landscapeLayout.rowWidthDp[0];
                 row0HeightDp = landscapeLayout.rowHeightDp[0];
                 hasSecondRow = landscapeLayout.rowCount > 1;
-                row1ShiftDp = hasSecondRow ? landscapeLayout.rowShiftDp[1] : 0f;
+                row1ShiftDp = hasSecondRow ? directionalOffsetDp(landscapeLayout.rowShiftDp[1], isRtl) : 0f;
                 row1TopDp = hasSecondRow ? landscapeLayout.rowTopDp[1] : 0f;
                 row1WidthDp = hasSecondRow ? landscapeLayout.rowWidthDp[1] : 0f;
                 row1HeightDp = hasSecondRow ? landscapeLayout.rowHeightDp[1] : 0f;
-                buttonDx = landscapeLayout.buttonDxDp;
+                buttonDx = new float[landscapeLayout.buttonDxDp.length];
+                for (int i = 0; i < buttonDx.length; i++) {
+                    buttonDx[i] = directionalOffsetDp(landscapeLayout.buttonDxDp[i], isRtl);
+                }
                 buttonTop = landscapeLayout.buttonTopDp;
                 buttonTouch = landscapeLayout.buttonTouchSizeDp;
             } else {
@@ -945,6 +949,19 @@ public final class LocketQuickActionPill {
     // -------------------------------------------------------------------------
     // Native Compose element emitters (120fps RenderNode drawBehind)
     // -------------------------------------------------------------------------
+
+    /** Converts a physical left-to-right center offset into a directional Compose start/end offset. */
+    static float directionalOffsetDp(float physicalDxDp, boolean isRtl) {
+        return isRtl ? -physicalDxDp : physicalDxDp;
+    }
+
+    private static boolean isRtlLayout(Activity activity) {
+        if (activity == null || activity.getResources() == null
+                || activity.getResources().getConfiguration() == null) {
+            return false;
+        }
+        return activity.getResources().getConfiguration().getLayoutDirection() == android.view.View.LAYOUT_DIRECTION_RTL;
+    }
 
     private static void emitCapsule(Object composer, Object boxScope, float dxFromCenterDp, float topDp, float widthDp,
             float heightDp, float radiusDp, int bgColor, int strokeColor, float strokeWidthDp, Object zoomFadeState) {

@@ -211,14 +211,32 @@ final class LocketReviewButtons {
             }
             Activity activity = getContext() instanceof Activity ? (Activity) getContext() : null;
             float[] landscapeEdit = LocketLandscapeScreen.sendEditBoundsPx(activity);
-            int targetMarginEnd = landscapeEdit != null
-                    ? Math.max(0, bounds.width() - Math.round(landscapeEdit[2]))
-                    : LocketUiKit.dp(getContext(), MARGIN_END_DP);
             if (getLayoutParams() instanceof FrameLayout.LayoutParams) {
                 FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) getLayoutParams();
-                if (params.getMarginEnd() != targetMarginEnd) {
-                    params.setMarginEnd(targetMarginEnd);
-                    setLayoutParams(params);
+                if (landscapeEdit != null) {
+                    // Use physical LEFT gravity so RTL never mirrors Edit away from the physical right rail.
+                    int targetLeft = Math.max(0, Math.round(landscapeEdit[0]) - bounds.left);
+                    int targetGravity = Gravity.TOP | Gravity.LEFT;
+                    if (params.gravity != targetGravity || params.leftMargin != targetLeft
+                            || params.rightMargin != 0 || params.getMarginEnd() != 0) {
+                        params.gravity = targetGravity;
+                        params.setMarginStart(0);
+                        params.setMarginEnd(0);
+                        params.leftMargin = targetLeft;
+                        params.rightMargin = 0;
+                        setLayoutParams(params);
+                    }
+                } else {
+                    int targetMarginEnd = LocketUiKit.dp(getContext(), MARGIN_END_DP);
+                    int targetGravity = Gravity.TOP | Gravity.END;
+                    if (params.gravity != targetGravity || params.leftMargin != 0
+                            || params.getMarginEnd() != targetMarginEnd) {
+                        params.gravity = targetGravity;
+                        params.leftMargin = 0;
+                        params.rightMargin = 0;
+                        params.setMarginEnd(targetMarginEnd);
+                        setLayoutParams(params);
+                    }
                 }
             }
             int center;

@@ -751,6 +751,9 @@ public final class LocketExtraDialog extends LocketBaseSheetDialog {
 
         LinearLayout sheet = new LinearLayout(host);
         sheet.setOrientation(useSplit ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        // Keep the split container's two physical panes LTR (matching LocketSplitPane offsets and touch
+        // forwarding), while each inner pane keeps the user's locale layout/text direction.
+        sheet.setLayoutDirection(useSplit ? View.LAYOUT_DIRECTION_LTR : View.LAYOUT_DIRECTION_LOCALE);
         sheet.setClickable(true);
         sheet.setFocusable(true);
         sheet.setFocusableInTouchMode(true);
@@ -766,6 +769,7 @@ public final class LocketExtraDialog extends LocketBaseSheetDialog {
         if (useSplit) {
             listPane = new LinearLayout(host);
             listPane.setOrientation(LinearLayout.VERTICAL);
+            listPane.setLayoutDirection(View.LAYOUT_DIRECTION_LOCALE);
             Resources resources = host.getResources();
             DisplayMetrics metrics = resources != null ? resources.getDisplayMetrics() : null;
             float density = (metrics != null && metrics.density > 0f) ? metrics.density : theme.density();
@@ -780,6 +784,7 @@ public final class LocketExtraDialog extends LocketBaseSheetDialog {
                     LocketSplitPane.dividerWidthPx(density), ViewGroup.LayoutParams.MATCH_PARENT));
             settingsPane = new LinearLayout(host);
             settingsPane.setOrientation(LinearLayout.VERTICAL);
+            settingsPane.setLayoutDirection(View.LAYOUT_DIRECTION_LOCALE);
             settingsPane.setPadding(0, theme.dp(12), 0, 0);
             sheet.addView(settingsPane, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
         }
@@ -846,6 +851,10 @@ public final class LocketExtraDialog extends LocketBaseSheetDialog {
     private void rebuildForRotation() {
         Activity host = getHostActivity();
         if (host == null || !isShowing()) {
+            return;
+        }
+        if (isSwipeDismissing()) {
+            dismiss();
             return;
         }
         boolean nextSplit = LocketSplitPane.isActive(host);

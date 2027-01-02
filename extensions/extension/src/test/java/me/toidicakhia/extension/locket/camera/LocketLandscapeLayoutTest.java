@@ -21,6 +21,8 @@ final class LocketLandscapeLayoutTest {
         {568, 320, 0, 0, 40, 0},
         {568, 320, 40, 24, 0, 16},
         {568, 320, 0, 24, 40, 16},
+        {568, 320, 40, 24, 48, 0},
+        {568, 320, 48, 24, 40, 0},
         {568, 320, 0, 24, 0, 16},
         {640, 360, 0, 0, 0, 0},
         {640, 360, 48, 0, 0, 0},
@@ -85,10 +87,11 @@ final class LocketLandscapeLayoutTest {
             assertEquals(l.viewfinder[2], l.rightRail[0], EPS, at + " rightRail touches viewfinder");
             assertEquals(safeRight, l.rightRail[2], EPS, at + " rightRail right");
 
-            assertEquals(l.viewfinder[1], l.leftRail[1], EPS, at + " leftRail top");
-            assertEquals(l.viewfinder[3], l.leftRail[3], EPS, at + " leftRail bottom");
-            assertEquals(l.viewfinder[1], l.rightRail[1], EPS, at + " rightRail top");
-            assertEquals(l.viewfinder[3], l.rightRail[3], EPS, at + " rightRail bottom");
+            assertEquals(l.leftRail[1], l.rightRail[1], EPS, at + " equal rail tops");
+            assertEquals(l.leftRail[3], l.rightRail[3], EPS, at + " equal rail bottoms");
+            assertTrue(l.leftRail[1] <= l.viewfinder[1] + EPS, at + " rail top covers viewfinder top");
+            assertTrue(l.leftRail[3] >= l.viewfinder[3] - EPS, at + " rail bottom covers viewfinder bottom");
+            assertEquals(l.leftRail[1] - safeTop, safeBottom - l.leftRail[3], EPS, at + " rail vertical centering");
 
             assertTrue(l.viewfinder[1] >= safeTop + LocketLandscapeLayout.MARGIN_DP - EPS, at + " top margin");
             assertTrue(l.viewfinder[3] <= safeBottom - LocketLandscapeLayout.MARGIN_DP + EPS, at + " bottom margin");

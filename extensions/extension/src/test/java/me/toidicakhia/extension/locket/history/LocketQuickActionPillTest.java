@@ -1067,6 +1067,13 @@ class LocketQuickActionPillTest {
         assertEquals(0, zoomFadeState.readCount.get());
     }
 
+    @Test
+    void directionalOffsetMirrorsPhysicalShiftForRtl() {
+        assertEquals(325.5f, LocketQuickActionPill.directionalOffsetDp(325.5f, false), 0.001f);
+        assertEquals(-325.5f, LocketQuickActionPill.directionalOffsetDp(325.5f, true), 0.001f);
+        assertEquals(0f, LocketQuickActionPill.directionalOffsetDp(0f, true), 0.001f);
+    }
+
     private static void enableAllHistoryPillButtons() throws Exception {
         LocketSettings.markApplied("historyBridge");
         LocketSettings.markApplied("historySearchBookmarks");

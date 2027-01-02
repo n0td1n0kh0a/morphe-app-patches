@@ -501,6 +501,8 @@ final class LocketExtraDialogTest {
 
         assertFalse(body.contains("buildUi("),
                 "rebuildForRotation() must reparent live views instead of calling buildUi()");
+        assertTrue(body.contains("isSwipeDismissing()"),
+                "rebuildForRotation() must finish dismissal instead of remounting during a swipe-to-dismiss animation");
         assertTrue(body.contains("mountSheetContainer("),
                 "rebuildForRotation() must remount preserved views into a newly oriented sheet container");
         assertTrue(body.contains("applySheetInsets()"),

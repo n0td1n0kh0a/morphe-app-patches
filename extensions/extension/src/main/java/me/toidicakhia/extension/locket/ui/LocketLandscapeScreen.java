@@ -318,15 +318,23 @@ public final class LocketLandscapeScreen {
         return pinned(modifier, SEND_SAVE);
     }
 
-    /** Window-pixel bounds of the landscape review Save button, or {@code null} when upright. */
+    /** Window-pixel bounds of the landscape review Save button, or {@code null} when upright or unpatched. */
     public static float[] sendSaveBoundsPx(Activity activity) {
-        Snapshot snap = snapshot(activity != null ? activity : LocketLandscapeMode.host());
+        Activity resolved = activity != null ? activity : LocketLandscapeMode.host();
+        if (!LocketLandscapeMode.isInstalledOn(resolved)) {
+            return null;
+        }
+        Snapshot snap = snapshot(resolved);
         return snap != null && snap.layout != null ? toPx(snap.layout.sendSave, snap.density) : null;
     }
 
-    /** Window-pixel bounds of the landscape review Edit button, or {@code null} when upright. */
+    /** Window-pixel bounds of the landscape review Edit button, or {@code null} when upright or unpatched. */
     public static float[] sendEditBoundsPx(Activity activity) {
-        Snapshot snap = snapshot(activity != null ? activity : LocketLandscapeMode.host());
+        Activity resolved = activity != null ? activity : LocketLandscapeMode.host();
+        if (!LocketLandscapeMode.isInstalledOn(resolved)) {
+            return null;
+        }
+        Snapshot snap = snapshot(resolved);
         return snap != null && snap.layout != null ? toPx(snap.layout.sendEdit, snap.density) : null;
     }
 

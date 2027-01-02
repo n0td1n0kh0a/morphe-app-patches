@@ -401,4 +401,19 @@ class LocketLandscapeModeTest {
         bad.widthPixels = 0;
         assertNull(LocketLandscapeScreen.windowSizeDp(zeroDensity));
     }
+
+    @Test
+    void reviewBoundsStayNullWhenLandscapeModeIsNotInstalled() {
+        // Eligible landscape activity (914x411dp), e.g., using multi-window Auto-Rotate without Landscape Mode Unlock.
+        StubActivity unpatched = newActivity(914, 411, Configuration.ORIENTATION_LANDSCAPE, false);
+        DisplayMetrics metrics = TestReflect.allocateInstance(DisplayMetrics.class);
+        metrics.density = 2.625f;
+        metrics.widthPixels = 2400;
+        metrics.heightPixels = 1080;
+        ((StubResources) unpatched.resources).metrics = metrics;
+
+        assertFalse(LocketLandscapeMode.isInstalledOn(unpatched));
+        assertNull(LocketLandscapeScreen.sendEditBoundsPx(unpatched));
+        assertNull(LocketLandscapeScreen.sendSaveBoundsPx(unpatched));
+    }
 }
