@@ -152,10 +152,15 @@ public abstract class LocketBaseSheetDialog extends Dialog {
     @Override
     protected void onStart() {
         super.onStart();
-        LocketSheetComponents.applyBottomSheetWindowInsets(getWindow(), backdropView, sheetContainer,
-                getTopInsetGapPx(), getMinBottomInsetPadPx(), includeImeInsets());
+        applySheetInsets();
         LocketSheetComponents.animateSheetEntrance(sheetContainer, getEntranceOffsetPx(), getEntranceDurationMs());
         onSheetStarted();
+    }
+
+    /** Lays the sheet out for the current insets. Also needed after its views have been rebuilt. */
+    protected final void applySheetInsets() {
+        LocketSheetComponents.applyBottomSheetWindowInsets(getWindow(), backdropView, sheetContainer,
+                getTopInsetGapPx(), getMinBottomInsetPadPx(), includeImeInsets());
     }
 
     protected final void attachSwipeToDismiss(View handle) {
@@ -165,7 +170,7 @@ public abstract class LocketBaseSheetDialog extends Dialog {
         final int touchSlop = theme.dp(6);
         final int dismissThreshold = getSwipeDismissThresholdPx();
         handle.setOnTouchListener((v, event) -> {
-            if (sheetContainer == null || isDismissing || dismissed) {
+            if (event == null || sheetContainer == null || isDismissing || dismissed) {
                 return false;
             }
             switch (event.getActionMasked()) {

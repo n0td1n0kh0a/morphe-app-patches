@@ -21,6 +21,7 @@ package me.toidicakhia.extension.locket.ui;
 import android.app.Activity;
 import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
+import android.content.res.Resources;
 import android.view.View;
 import android.view.Window;
 
@@ -29,9 +30,13 @@ import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
 
 import me.toidicakhia.extension.locket.camera.LocketCompactPreviewScale;
+import me.toidicakhia.extension.locket.camera.LocketLandscapeLayout;
 import me.toidicakhia.extension.locket.debug.LocketLogger;
 
-/** Temporarily lets the system control rotation for the two screens hosted by MainActivity. */
+/**
+ * Lets the system control rotation: for the whole app where its landscape layout fits, and for the
+ * History viewer and the photo editor everywhere else.
+ */
 public final class LocketLandscapeMode {
     private static final String TAG = "LocketLandscapeMode";
     private static final float HISTORY_BOTTOM_RESERVE_DP = 158f;
@@ -39,21 +44,49 @@ public final class LocketLandscapeMode {
 
     private static WeakReference<Activity> host = new WeakReference<>(null);
     private static OrientationRequest orientation;
-    private static boolean historyVisible;
+    private static volatile boolean historyVisible;
     private static boolean photoEditorVisible;
 
     private LocketLandscapeMode() {}
 
     /** Hooked by the optional patch before MainActivity creates its screen content. */
     public static void install(Activity activity) {
+        if (!LocketUiKit.isActivityAlive(activity)) {
+            return;
+        }
         host = new WeakReference<>(activity);
         orientation = new OrientationRequest();
         historyVisible = false;
         photoEditorVisible = false;
+        updateOrientation(activity);
+        try {
+            LocketLandscapeScreen.watch(activity);
+        } catch (RuntimeException error) {
+            LocketLogger.w(TAG, "Unable to watch landscape screen changes", error);
+        }
     }
 
     public static boolean isInstalledOn(Activity activity) {
         return activity != null && host.get() == activity;
+    }
+
+    public static boolean isHistoryVisible() {
+        return historyVisible;
+    }
+
+    static Activity host() {
+        return host.get();
+    }
+
+    static void resetForTest() {
+        host = new WeakReference<>(null);
+        orientation = null;
+        historyVisible = false;
+        photoEditorVisible = false;
+    }
+
+    static boolean isHistoryRoute(Object route) {
+        return route != null && "History".equals(route.toString());
     }
 
     public static void onHomeRoute(Object route) {
@@ -62,7 +95,7 @@ public final class LocketLandscapeMode {
             return;
         }
         // Locket 2.6.2's History route (La7;) has this fixed, non-localized name.
-        boolean visible = route != null && "History".equals(route.toString());
+        boolean visible = isHistoryRoute(route);
         if (historyVisible != visible) {
             historyVisible = visible;
             // Apply outside the stock composition and read the latest visibility when it runs.
@@ -70,6 +103,8 @@ public final class LocketLandscapeMode {
             View decorView = window != null ? window.getDecorView() : null;
             if (decorView != null) {
                 decorView.post(() -> updateOrientation(activity));
+            } else {
+                updateOrientation(activity);
             }
         }
     }
@@ -82,12 +117,28 @@ public final class LocketLandscapeMode {
         updateOrientation(activity);
     }
 
-    private static void updateOrientation(Activity activity) {
-        if (!isInstalledOn(activity) || !LocketUiKit.isActivityAlive(activity)) {
+    static boolean shouldUnlockAppWide(int screenWidthDp, int screenHeightDp, boolean coverLayout) {
+        if (coverLayout || screenWidthDp <= 0 || screenHeightDp <= 0) {
+            return false;
+        }
+        int longSide = Math.max(screenWidthDp, screenHeightDp);
+        int shortSide = Math.min(screenWidthDp, screenHeightDp);
+        return LocketLandscapeLayout.fits(longSide, shortSide);
+    }
+
+    static void updateOrientation(Activity activity) {
+        if (!isInstalledOn(activity) || !LocketUiKit.isActivityAlive(activity) || orientation == null) {
             return;
         }
         try {
-            orientation.update(historyVisible, photoEditorVisible,
+            Resources resources = activity.getResources();
+            Configuration configuration = resources != null ? resources.getConfiguration() : null;
+            if (configuration == null) {
+                return;
+            }
+            boolean everywhere = shouldUnlockAppWide(configuration.screenWidthDp, configuration.screenHeightDp,
+                    LocketCompactPreviewScale.isCoverLayout());
+            orientation.update(everywhere || historyVisible, photoEditorVisible,
                     activity::getRequestedOrientation, activity::setRequestedOrientation);
         } catch (RuntimeException error) {
             LocketLogger.w(TAG, "Unable to update screen orientation", error);
@@ -96,15 +147,37 @@ public final class LocketLandscapeMode {
 
     public static float fitHistoryCard(float height, float side, float statusInset, float header, float navInset) {
         Activity activity = host.get();
-        if (activity == null || LocketCompactPreviewScale.isCoverLayout()
-                || activity.getResources().getConfiguration().orientation != Configuration.ORIENTATION_LANDSCAPE) {
+        if (!LocketUiKit.isActivityAlive(activity) || LocketCompactPreviewScale.isCoverLayout()) {
             return side;
+        }
+        Resources resources = activity.getResources();
+        Configuration configuration = resources != null ? resources.getConfiguration() : null;
+        if (configuration == null || configuration.orientation != Configuration.ORIENTATION_LANDSCAPE) {
+            return side;
+        }
+        LocketLandscapeLayout places;
+        try {
+            LocketComposeBridge.observeWindow();
+            places = LocketLandscapeScreen.places(activity);
+        } catch (RuntimeException error) {
+            LocketLogger.w(TAG, "Unable to measure landscape history card", error);
+            places = null;
+        }
+        if (places != null && places.viewfinder != null && places.viewfinder.length >= 3) {
+            float viewfinderWidth = places.viewfinder[2] - places.viewfinder[0];
+            if (Float.isFinite(viewfinderWidth) && viewfinderWidth > 0f) {
+                return viewfinderWidth;
+            }
         }
         return fitHistorySquare(height, side, statusInset, header, navInset);
     }
 
     static float fitHistorySquare(float height, float side, float statusInset, float header, float navInset) {
-        if (!Float.isFinite(height) || height <= 0f) {
+        if (!Float.isFinite(height) || height <= 0f
+                || !Float.isFinite(side)
+                || !Float.isFinite(statusInset)
+                || !Float.isFinite(header)
+                || !Float.isFinite(navInset)) {
             return side;
         }
         float available = height - statusInset - header - navInset

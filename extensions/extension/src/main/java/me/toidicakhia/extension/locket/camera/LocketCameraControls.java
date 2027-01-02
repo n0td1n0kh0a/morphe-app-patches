@@ -437,7 +437,11 @@ public final class LocketCameraControls {
             if (!named && !cameraSurface && !rawSurface) {
                 continue;
             }
-            if (!view.getGlobalVisibleRect(candidate) || candidate.isEmpty()) {
+            if (!view.isAttachedToWindow()
+                    || !view.isShown()
+                    || !hasVisibleAlpha(view)
+                    || !view.getGlobalVisibleRect(candidate)
+                    || candidate.isEmpty()) {
                 continue;
             }
             long area = (long) candidate.width() * candidate.height();
@@ -564,7 +568,8 @@ public final class LocketCameraControls {
         }
         if (matched
                 && view.isAttachedToWindow()
-                && view.getVisibility() == View.VISIBLE
+                && view.isShown()
+                && hasVisibleAlpha(view)
                 && view.getWidth() > 0
                 && view.getHeight() > 0
                 && view.getGlobalVisibleRect(visibleRect)
@@ -581,5 +586,17 @@ public final class LocketCameraControls {
             }
         }
         return null;
+    }
+
+    private static boolean hasVisibleAlpha(View view) {
+        View current = view;
+        while (current != null) {
+            if (!(current.getAlpha() > 0.01f)) {
+                return false;
+            }
+            ViewParent parent = current.getParent();
+            current = parent instanceof View ? (View) parent : null;
+        }
+        return view != null;
     }
 }

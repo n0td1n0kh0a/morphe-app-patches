@@ -59,6 +59,7 @@ import me.toidicakhia.extension.locket.LocketStrings;
 import me.toidicakhia.extension.locket.debug.LocketLogger;
 import me.toidicakhia.extension.locket.settings.LocketPreferences;
 import me.toidicakhia.extension.locket.ui.LocketBottomSheetChrome;
+import me.toidicakhia.extension.locket.ui.LocketSplitPane;
 import me.toidicakhia.extension.locket.ui.LocketUiKit;
 
 /**
@@ -420,7 +421,13 @@ public final class LocketCustomCaptionsDialog extends Dialog {
         backdrop.setOnClickListener(v -> requestDismiss());
         this.backdropView = backdrop;
 
-        LinearLayout sheet = new LinearLayout(getContext());
+        LinearLayout sheet = new LinearLayout(getContext()) {
+            @Override
+            protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                syncScrollLayoutForSplitMode(MeasureSpec.getMode(heightMeasureSpec));
+                super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+            }
+        };
         sheet.setOrientation(LinearLayout.VERTICAL);
         sheet.setClickable(true);
         sheet.setBackground(buildSheetBackground());
@@ -437,10 +444,15 @@ public final class LocketCustomCaptionsDialog extends Dialog {
         disabledWarningBar = buildDisabledWarningBar();
         sheet.addView(disabledWarningBar);
 
-        // Capped-height ScrollView so studio overflow never clips header or bottom footer notice.
+        // Fill the right pane in split mode; keep the capped portrait height for normal bottom sheets.
         ScrollView scroll = new ScrollView(getContext()) {
             @Override
             protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                if (LocketSplitPane.shouldSplit(sheetContainer)
+                        && MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.UNSPECIFIED) {
+                    super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+                    return;
+                }
                 DisplayMetrics dm = getResources().getDisplayMetrics();
                 int maxScrollHeight = Math.max(dp(220), Math.round(dm.heightPixels * 0.72f));
                 int cappedHeight = maxScrollHeight;
@@ -459,8 +471,7 @@ public final class LocketCustomCaptionsDialog extends Dialog {
             }
         };
         scroll.setVerticalScrollBarEnabled(false);
-        scroll.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
+        scroll.setLayoutParams(buildScrollLayoutParams(LocketSplitPane.shouldSplit(sheetContainer)));
         this.mainScrollView = scroll;
 
         LinearLayout content = new LinearLayout(getContext());
@@ -530,6 +541,36 @@ public final class LocketCustomCaptionsDialog extends Dialog {
         library.rebuildCardsList();
 
         return backdrop;
+    }
+
+    private static LinearLayout.LayoutParams buildScrollLayoutParams(boolean splitMode) {
+        return splitMode
+                ? new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+                : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT);
+    }
+
+    private void syncScrollLayoutForSplitMode(int sheetHeightMeasureMode) {
+        ScrollView scroll = mainScrollView;
+        if (scroll == null) {
+            return;
+        }
+        ViewGroup.LayoutParams rawLp = scroll.getLayoutParams();
+        if (!(rawLp instanceof LinearLayout.LayoutParams)) {
+            return;
+        }
+        LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) rawLp;
+        boolean splitMode = sheetHeightMeasureMode != View.MeasureSpec.UNSPECIFIED
+                && LocketSplitPane.shouldSplit(sheetContainer);
+        int desiredHeight = splitMode ? 0 : ViewGroup.LayoutParams.WRAP_CONTENT;
+        float desiredWeight = splitMode ? 1f : 0f;
+        if (lp.width != ViewGroup.LayoutParams.MATCH_PARENT
+                || lp.height != desiredHeight
+                || lp.weight != desiredWeight) {
+            lp.width = ViewGroup.LayoutParams.MATCH_PARENT;
+            lp.height = desiredHeight;
+            lp.weight = desiredWeight;
+        }
     }
 
     private GradientDrawable buildSheetBackground() {

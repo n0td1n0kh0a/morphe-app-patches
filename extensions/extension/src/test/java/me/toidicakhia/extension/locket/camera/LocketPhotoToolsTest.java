@@ -140,6 +140,53 @@ class LocketPhotoToolsTest {
     }
 
     @Test
+    void levelHorizonCompensatesDisplayRotationAndTracksTiltSign() {
+        float g = 9.81f;
+        // Raw sensor angles when held level in ROTATION_0, ROTATION_90, ROTATION_180, ROTATION_270.
+        assertEquals(0f, LocketLevelLine.horizonDegrees(0f, g), 1e-3f);
+        assertEquals(90f, LocketLevelLine.horizonDegrees(g, 0f), 1e-3f);
+        assertEquals(180f, Math.abs(LocketLevelLine.horizonDegrees(0f, -g)), 1e-3f);
+        assertEquals(-90f, LocketLevelLine.horizonDegrees(-g, 0f), 1e-3f);
+
+        // Level phone in each cardinal display rotation produces 0° on screen.
+        assertEquals(0f, normalizeAngle(LocketLevelLine.screenHorizonDegrees(0f, g, 0)), 1e-3f);
+        assertEquals(0f, normalizeAngle(LocketLevelLine.screenHorizonDegrees(g, 0f, 1)), 1e-3f);
+        assertEquals(0f, normalizeAngle(LocketLevelLine.screenHorizonDegrees(0f, -g, 2)), 1e-3f);
+        assertEquals(0f, normalizeAngle(LocketLevelLine.screenHorizonDegrees(-g, 0f, 3)), 1e-3f);
+
+        // Tilting the phone clockwise by `tilt` degrees rotates the real horizon counter-clockwise by `-tilt`
+        // on screen via `screenHorizonDegrees` in every orientation.
+        float[] tilts = {-15f, -10f, -1.1f, -0.95f, -0.5f, 0f, 0.5f, 0.95f, 1.1f, 10f, 15f};
+        for (int rotation = 0; rotation < 4; rotation++) {
+            for (float tilt : tilts) {
+                double sensorRad = Math.toRadians(rotation * 90.0 - tilt);
+                float gx = (float) (g * Math.sin(sensorRad));
+                float gy = (float) (g * Math.cos(sensorRad));
+                float screenDegrees = LocketLevelLine.screenHorizonDegrees(gx, gy, rotation);
+                assertEquals(-tilt, normalizeAngle(screenDegrees), 1e-2f,
+                        "rot=" + rotation + " tilt=" + tilt);
+                assertEquals(Math.abs(tilt) <= LocketLevelLine.LEVEL_TOLERANCE,
+                        LocketLevelLine.isLevel(screenDegrees),
+                        "isLevel rot=" + rotation + " tilt=" + tilt);
+            }
+        }
+    }
+
+    @Test
+    void levelFlatThresholdAppliesSymmetrically() {
+        assertFalse(LocketLevelLine.isFlat(0f));
+        assertFalse(LocketLevelLine.isFlat(8.6f));
+        assertFalse(LocketLevelLine.isFlat(-8.6f));
+        assertTrue(LocketLevelLine.isFlat(8.61f));
+        assertTrue(LocketLevelLine.isFlat(-8.61f));
+    }
+
+    private static float normalizeAngle(float degrees) {
+        float wrapped = ((degrees + 180f) % 360f + 360f) % 360f - 180f;
+        return wrapped == -180f ? 180f : wrapped;
+    }
+
+    @Test
     void smallPictureStaysInside() {
         assertEquals(LocketDualCamera.INSET_MARGIN, LocketDualCamera.clampInset(-1f));
         assertEquals(1f - LocketDualCamera.INSET_SIZE - LocketDualCamera.INSET_MARGIN, LocketDualCamera.clampInset(2f));

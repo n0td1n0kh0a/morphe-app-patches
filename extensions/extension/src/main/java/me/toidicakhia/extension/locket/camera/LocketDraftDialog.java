@@ -67,6 +67,7 @@ import me.toidicakhia.extension.locket.LocketSettings;
 import me.toidicakhia.extension.locket.LocketStrings;
 import me.toidicakhia.extension.locket.debug.LocketLogger;
 import me.toidicakhia.extension.locket.ui.LocketBottomSheetChrome;
+import me.toidicakhia.extension.locket.ui.LocketSplitPane;
 import me.toidicakhia.extension.locket.ui.LocketUiKit;
 
 /**
@@ -331,10 +332,15 @@ public final class LocketDraftDialog extends Dialog {
         ScrollView scroll = new ScrollView(getContext()) {
             @Override
             protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                int incomingMode = MeasureSpec.getMode(heightMeasureSpec);
+                if (LocketSplitPane.shouldSplit(sheetContainer) && incomingMode != MeasureSpec.UNSPECIFIED) {
+                    super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+                    return;
+                }
                 DisplayMetrics dm = getResources().getDisplayMetrics();
                 int maxScrollHeight = Math.max(dp(200), Math.round(dm.heightPixels * 0.68f));
                 int cappedHeight = maxScrollHeight;
-                if (MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.UNSPECIFIED) {
+                if (incomingMode != MeasureSpec.UNSPECIFIED) {
                     int available = MeasureSpec.getSize(heightMeasureSpec);
                     if (available > 0) {
                         int headerAllowance = dp(84);
@@ -347,7 +353,7 @@ public final class LocketDraftDialog extends Dialog {
         };
         scroll.setVerticalScrollBarEnabled(false);
         scroll.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         listContainer = new LinearLayout(getContext());
         listContainer.setOrientation(LinearLayout.VERTICAL);

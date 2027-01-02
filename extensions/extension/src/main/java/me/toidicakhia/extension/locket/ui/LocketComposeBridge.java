@@ -222,6 +222,7 @@ public final class LocketComposeBridge {
     private static final TickChannel HISTORY_TICK = new TickChannel("history");
     private static final TickChannel SETTINGS_TICK = new TickChannel("settings");
     private static final TickChannel FRIEND_ROWS_TICK = new TickChannel("friend rows");
+    private static final TickChannel WINDOW_TICK = new TickChannel("window");
 
     private static final class TickChannel {
         final String name;
@@ -485,6 +486,15 @@ public final class LocketComposeBridge {
      */
     public static int observeSettingsTick() {
         return SETTINGS_TICK.observe();
+    }
+
+    /** Subscribes the current composition or measure pass to window size and inset changes. */
+    static void observeWindow() {
+        WINDOW_TICK.observe();
+    }
+
+    static void notifyWindowChanged() {
+        WINDOW_TICK.notifyChanged();
     }
 
     /** Subscribes the stock friend row to changes in local birthdays. */

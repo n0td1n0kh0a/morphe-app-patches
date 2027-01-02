@@ -61,6 +61,7 @@ import me.toidicakhia.extension.locket.debug.LocketLogger;
 import me.toidicakhia.extension.locket.settings.FeatureBoolSetting;
 import me.toidicakhia.extension.locket.settings.LocketPreferences;
 import me.toidicakhia.extension.locket.ui.LocketBottomSheetChrome;
+import me.toidicakhia.extension.locket.ui.LocketSplitPane;
 import me.toidicakhia.extension.locket.ui.LocketTheme;
 import me.toidicakhia.extension.locket.ui.LocketUiKit;
 
@@ -428,9 +429,13 @@ public final class LocketSpoofDialogs {
             ScrollView scroll = new ScrollView(getContext()) {
                 @Override
                 protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                    int incomingMode = MeasureSpec.getMode(heightMeasureSpec);
+                    if (LocketSplitPane.shouldSplit(sheetContainer) && incomingMode != MeasureSpec.UNSPECIFIED) {
+                        super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+                        return;
+                    }
                     DisplayMetrics dm = getResources().getDisplayMetrics();
                     int maxHeight = Math.max(dp(220), Math.round(dm.heightPixels * 0.72f));
-                    int incomingMode = MeasureSpec.getMode(heightMeasureSpec);
                     if (incomingMode != MeasureSpec.UNSPECIFIED) {
                         maxHeight = Math.max(0, Math.min(maxHeight, MeasureSpec.getSize(heightMeasureSpec)));
                     }

@@ -24,6 +24,7 @@ package me.toidicakhia.extension.locket.ui;
 
 import android.animation.ValueAnimator;
 import android.app.Activity;
+import android.content.res.Resources;
 import android.graphics.PorterDuff;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
@@ -32,6 +33,7 @@ import android.os.Build;
 import android.text.TextUtils;
 import android.util.DisplayMetrics;
 import android.util.TypedValue;
+import android.view.DisplayCutout;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
@@ -144,8 +146,10 @@ public final class LocketSheetComponents {
         window.setBackgroundDrawable(new ColorDrawable(LocketTheme.COLOR_BACKDROP));
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             WindowManager.LayoutParams lp = window.getAttributes();
-            lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
-            window.setAttributes(lp);
+            if (lp != null) {
+                lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+                window.setAttributes(lp);
+            }
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             window.setSoftInputMode(
@@ -314,6 +318,11 @@ public final class LocketSheetComponents {
      */
     public static void applyBottomSheetWindowInsets(View root, final View sheet, final int baseTopMargin,
             final int baseBottomPadding, final boolean includeIme) {
+        applyBottomSheetWindowInsetsInternal(null, root, sheet, baseTopMargin, baseBottomPadding, includeIme);
+    }
+
+    private static void applyBottomSheetWindowInsetsInternal(final Window window, View root, final View sheet,
+            final int baseTopMargin, final int baseBottomPadding, final boolean includeIme) {
         if (root == null || sheet == null) {
             return;
         }
@@ -322,6 +331,9 @@ public final class LocketSheetComponents {
         final int padRight = sheet.getPaddingRight();
         applyResponsiveSheetLayout(root, sheet, 0, 0);
         root.setOnApplyWindowInsetsListener((v, insets) -> {
+            if (insets == null) {
+                return null;
+            }
             int leftInset;
             int topInset;
             int rightInset;
@@ -341,28 +353,41 @@ public final class LocketSheetComponents {
                 rightInset = legacyRightInset(insets);
                 bottomInset = includeIme ? legacyBottomInset(insets) : legacyStableBottomInset(insets);
             }
-            DisplayMetrics dm = v.getResources().getDisplayMetrics();
-            float density = dm.density > 0f ? dm.density : 1f;
-            float heightDp = dm.heightPixels / density;
+            if (LocketSplitPane.apply(window, v, sheet, leftInset, topInset, rightInset, bottomInset, padLeft, padTop,
+                    padRight, baseBottomPadding)) {
+                return Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                        ? WindowInsets.CONSUMED
+                        : consumeLegacySystemInsets(insets);
+            }
+            int safeLeft = Math.max(0, leftInset);
+            int safeTop = Math.max(0, topInset);
+            int safeRight = Math.max(0, rightInset);
+            int safeBottom = Math.max(0, bottomInset);
+            Resources resources = v.getResources();
+            DisplayMetrics dm = resources != null ? resources.getDisplayMetrics() : null;
+            float density = (dm != null && dm.density > 0f) ? dm.density : 1f;
+            float heightDp = (dm != null && dm.heightPixels > 0) ? (dm.heightPixels / density) : 0f;
             int effectiveTopMargin = baseTopMargin;
-            if (heightDp < 520f && baseTopMargin > 0) {
+            if (heightDp > 0f && heightDp < 520f && baseTopMargin > 0) {
                 effectiveTopMargin = Math.min(baseTopMargin, Math.round(10f * density));
             }
-            boolean horizontalMarginsApplied = applyResponsiveSheetLayout(v, sheet, leftInset, rightInset);
-            if (baseTopMargin >= 0 && sheet.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
-                ViewGroup.MarginLayoutParams mlp = (ViewGroup.MarginLayoutParams) sheet.getLayoutParams();
-                mlp.topMargin = topInset + effectiveTopMargin;
+            boolean horizontalMarginsApplied = applyResponsiveSheetLayout(v, sheet, safeLeft, safeRight);
+            ViewGroup.LayoutParams rawLp = sheet.getLayoutParams();
+            if (baseTopMargin >= 0 && rawLp instanceof ViewGroup.MarginLayoutParams) {
+                ViewGroup.MarginLayoutParams mlp = (ViewGroup.MarginLayoutParams) rawLp;
+                mlp.topMargin = safeTop + effectiveTopMargin;
                 sheet.setLayoutParams(mlp);
             }
-            int effPadLeft = horizontalMarginsApplied ? padLeft : (padLeft + leftInset);
-            int effPadRight = horizontalMarginsApplied ? padRight : (padRight + rightInset);
-            sheet.setPadding(effPadLeft, padTop, effPadRight, Math.max(bottomInset, baseBottomPadding));
+            int effPadLeft = horizontalMarginsApplied ? padLeft : (padLeft + safeLeft);
+            int effPadRight = horizontalMarginsApplied ? padRight : (padRight + safeRight);
+            sheet.setPadding(effPadLeft, padTop, effPadRight, Math.max(safeBottom, baseBottomPadding));
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 return WindowInsets.CONSUMED;
             }
             return consumeLegacySystemInsets(insets);
         });
-        root.requestApplyInsets();
+        LocketSplitPane.attachInsetsReapplyOnResize(root);
+        LocketSplitPane.requestApplyInsetsWhenAttached(root);
     }
 
     /**
@@ -370,29 +395,35 @@ public final class LocketSheetComponents {
      * horizontal safe-area margins were applied directly to the sheet layout params.
      */
     private static boolean applyResponsiveSheetLayout(View hostView, View sheet, int leftInset, int rightInset) {
-        if (hostView == null || sheet == null) {
+        if (hostView == null || sheet == null || LocketSplitPane.shouldSplit(sheet)) {
             return false;
         }
         ViewGroup.LayoutParams rawLp = sheet.getLayoutParams();
         if (!(rawLp instanceof FrameLayout.LayoutParams)) {
             return false;
         }
-        DisplayMetrics dm = hostView.getResources().getDisplayMetrics();
+        Resources resources = hostView.getResources();
+        DisplayMetrics dm = resources != null ? resources.getDisplayMetrics() : null;
+        if (dm == null || dm.widthPixels <= 0) {
+            return false;
+        }
         float density = dm.density > 0f ? dm.density : 1f;
         float widthDp = dm.widthPixels / density;
+        int safeLeft = Math.max(0, leftInset);
+        int safeRight = Math.max(0, rightInset);
         FrameLayout.LayoutParams flp = (FrameLayout.LayoutParams) rawLp;
         if (widthDp >= 600f) {
-            int usableWidth = Math.max(0, dm.widthPixels - leftInset - rightInset);
+            int usableWidth = Math.max(0, dm.widthPixels - safeLeft - safeRight);
             int cappedWidth = Math.min(usableWidth, Math.round(560f * density));
             int targetGravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
             if (flp.width != cappedWidth
                     || flp.gravity != targetGravity
-                    || flp.leftMargin != leftInset
-                    || flp.rightMargin != rightInset) {
+                    || flp.leftMargin != safeLeft
+                    || flp.rightMargin != safeRight) {
                 flp.width = cappedWidth;
                 flp.gravity = targetGravity;
-                flp.leftMargin = leftInset;
-                flp.rightMargin = rightInset;
+                flp.leftMargin = safeLeft;
+                flp.rightMargin = safeRight;
                 sheet.setLayoutParams(flp);
             }
             return true;
@@ -415,7 +446,7 @@ public final class LocketSheetComponents {
     public static void applyBottomSheetWindowInsets(Window window, View backdrop, final View sheet, final int topGapPx,
             final int minBottomPadPx, final boolean includeIme) {
         applyEdgeToEdgeDialogWindow(window, includeIme);
-        applyBottomSheetWindowInsets(backdrop, sheet, topGapPx, minBottomPadPx, includeIme);
+        applyBottomSheetWindowInsetsInternal(window, backdrop, sheet, topGapPx, minBottomPadPx, includeIme);
     }
 
     @SuppressWarnings("deprecation")
@@ -438,8 +469,11 @@ public final class LocketSheetComponents {
     @SuppressWarnings("deprecation")
     private static int legacyLeftInset(WindowInsets insets) {
         int sys = insets.getSystemWindowInsetLeft();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && insets.getDisplayCutout() != null) {
-            return Math.max(sys, insets.getDisplayCutout().getSafeInsetLeft());
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            DisplayCutout cutout = insets.getDisplayCutout();
+            if (cutout != null) {
+                return Math.max(sys, cutout.getSafeInsetLeft());
+            }
         }
         return sys;
     }
@@ -447,8 +481,11 @@ public final class LocketSheetComponents {
     @SuppressWarnings("deprecation")
     private static int legacyRightInset(WindowInsets insets) {
         int sys = insets.getSystemWindowInsetRight();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && insets.getDisplayCutout() != null) {
-            return Math.max(sys, insets.getDisplayCutout().getSafeInsetRight());
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            DisplayCutout cutout = insets.getDisplayCutout();
+            if (cutout != null) {
+                return Math.max(sys, cutout.getSafeInsetRight());
+            }
         }
         return sys;
     }
@@ -456,8 +493,11 @@ public final class LocketSheetComponents {
     @SuppressWarnings("deprecation")
     private static int legacyTopInset(WindowInsets insets) {
         int sys = insets.getSystemWindowInsetTop();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && insets.getDisplayCutout() != null) {
-            return Math.max(sys, insets.getDisplayCutout().getSafeInsetTop());
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            DisplayCutout cutout = insets.getDisplayCutout();
+            if (cutout != null) {
+                return Math.max(sys, cutout.getSafeInsetTop());
+            }
         }
         return sys;
     }
@@ -596,9 +636,12 @@ public final class LocketSheetComponents {
             }
             updateTriggerContentDescription();
 
-            LinearLayout.LayoutParams triggerLp = (LinearLayout.LayoutParams) summaryTrigger.getLayoutParams();
-            triggerLp.bottomMargin = inline ? 0 : theme.dp(expanded ? 6 : 12);
-            summaryTrigger.setLayoutParams(triggerLp);
+            ViewGroup.LayoutParams rawTriggerLp = summaryTrigger.getLayoutParams();
+            if (rawTriggerLp instanceof LinearLayout.LayoutParams) {
+                LinearLayout.LayoutParams triggerLp = (LinearLayout.LayoutParams) rawTriggerLp;
+                triggerLp.bottomMargin = inline ? 0 : theme.dp(expanded ? 6 : 12);
+                summaryTrigger.setLayoutParams(triggerLp);
+            }
 
             boolean runAnim = animate && ValueAnimator.areAnimatorsEnabled();
             if (chevronIcon != null) {

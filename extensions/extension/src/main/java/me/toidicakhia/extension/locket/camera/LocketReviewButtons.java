@@ -33,6 +33,7 @@ import me.toidicakhia.extension.locket.LocketFonts;
 import me.toidicakhia.extension.locket.LocketStrings;
 import me.toidicakhia.extension.locket.debug.LocketLogger;
 import me.toidicakhia.extension.locket.ui.LocketIcons;
+import me.toidicakhia.extension.locket.ui.LocketLandscapeScreen;
 import me.toidicakhia.extension.locket.ui.LocketUiKit;
 
 /** The Edit button beside Save on the review screen, and the menu of photo tools it opens. */
@@ -208,12 +209,26 @@ final class LocketReviewButtons {
             if (!content.getGlobalVisibleRect(bounds)) {
                 return;
             }
+            Activity activity = getContext() instanceof Activity ? (Activity) getContext() : null;
+            float[] landscapeSave = LocketLandscapeScreen.sendSaveBoundsPx(activity);
+            int targetMarginEnd = landscapeSave != null
+                    ? Math.max(LocketUiKit.dp(getContext(), MARGIN_END_DP),
+                            bounds.width() - Math.round(landscapeSave[0]) + LocketUiKit.dp(getContext(), 8))
+                    : LocketUiKit.dp(getContext(), MARGIN_END_DP);
+            if (getLayoutParams() instanceof FrameLayout.LayoutParams) {
+                FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) getLayoutParams();
+                if (params.getMarginEnd() != targetMarginEnd) {
+                    params.setMarginEnd(targetMarginEnd);
+                    setLayoutParams(params);
+                }
+            }
             int center;
-            if (photo != null) {
+            if (landscapeSave != null) {
+                center = Math.round((landscapeSave[1] + landscapeSave[3]) * 0.5f);
+            } else if (photo != null) {
                 center = photo.top - LocketUiKit.dp(getContext(), headerAbovePhotoDp(photo.width(), bounds.width()));
             } else {
                 // A restored review can render its draft before the live camera preview is mounted.
-                Activity activity = (Activity) getContext();
                 View window = content.getRootView();
                 center = LocketPhotoEditor.topInset(activity) + LocketUiKit.dp(activity,
                         headerBelowStatusBarDp(window.getWidth(), window.getHeight()));

@@ -9791,7 +9791,7 @@
     },
     {
       "name": "Landscape Mode Unlock",
-      "description": "Lets the History viewer and the Crop & rotate photo editor follow system Auto-Rotate. Restores the previous orientation when you leave them. Applied at APK build time.",
+      "description": "Follows system Auto-Rotate and lays Locket out for a phone held sideways: camera, send screen, History, Memories and Chats get controls on both sides, and the profile menu and Locket Extra open in two panes. Applied at APK build time.",
       "default": false,
       "category": "System",
       "compatiblePackages": [

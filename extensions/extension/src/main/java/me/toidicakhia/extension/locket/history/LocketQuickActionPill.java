@@ -42,6 +42,7 @@ import me.toidicakhia.extension.locket.camera.LocketCompactPreviewScale;
 import me.toidicakhia.extension.locket.debug.LocketLogger;
 import me.toidicakhia.extension.locket.privacy.LocketGhostMode;
 import me.toidicakhia.extension.locket.ui.LocketComposeBridge;
+import me.toidicakhia.extension.locket.ui.LocketLandscapeScreen;
 import me.toidicakhia.extension.shared.reflect.Reflect;
 import me.toidicakhia.extension.shared.reflect.ReflectField;
 
@@ -444,7 +445,7 @@ public final class LocketQuickActionPill {
 
             LocketComposeBridge.composeGroup(composer, GROUP_VIEWFINDER_CAPSULE, () -> {
                 if (visibleCount > 0) {
-                    emitCapsule(composer, null, VIEWFINDER_TOP_INSET_DP, capsuleW, VIEWFINDER_PILL_HEIGHT_DP,
+                    emitCapsule(composer, null, 0f, VIEWFINDER_TOP_INSET_DP, capsuleW, VIEWFINDER_PILL_HEIGHT_DP,
                             VIEWFINDER_RADIUS_DP, COLOR_VIEWFINDER_BG, 0, 0f, null);
                 }
             });
@@ -536,7 +537,12 @@ public final class LocketQuickActionPill {
             int navBarPx = resolveNavBarHeight(activity);
             int pillHPx = dp(d, HISTORY_PILL_HEIGHT_DP);
             int topPx = computeHistoryPillTopPx(statusBarPx, navBarPx, screenW, screenH, pillHPx, d);
-            final float pillTopDp = topPx / d;
+            int visibleCount = Integer.bitCount(mask) + (showExport ? 1 : 0) + (showMetadata ? 1 : 0)
+                    + (showShuffle ? 1 : 0);
+            float capsuleW = computeCapsuleWidthDp(true, visibleCount);
+            float[] landscape = LocketLandscapeScreen.historyActions(capsuleW);
+            final float shiftDp = landscape != null ? landscape[0] : 0f;
+            final float pillTopDp = landscape != null ? landscape[1] : topPx / d;
             final float btnTopDp = pillTopDp + (HISTORY_PILL_HEIGHT_DP - HISTORY_BUTTON_TOUCH_DP) * 0.5f;
 
             boolean showBookmark = (mask & MASK_BOOKMARK) != 0;
@@ -544,10 +550,10 @@ public final class LocketQuickActionPill {
             boolean showVip = (mask & MASK_VIP) != 0;
             boolean showGhost = (mask & MASK_GHOST_VIEW) != 0;
 
-            int visibleCount = Integer.bitCount(mask) + (showExport ? 1 : 0) + (showMetadata ? 1 : 0)
-                    + (showShuffle ? 1 : 0);
             float[] offsets = computeButtonCenterOffsetsDp(true, visibleCount);
-            float capsuleW = computeCapsuleWidthDp(true, visibleCount);
+            for (int i = 0; i < offsets.length; i++) {
+                offsets[i] += shiftDp;
+            }
 
             int slot = 0;
             final float bmDx = showBookmark ? offsets[slot++] : 0f;
@@ -568,7 +574,7 @@ public final class LocketQuickActionPill {
 
             LocketComposeBridge.composeGroup(composer, GROUP_HISTORY_CAPSULE, () -> {
                 if (visibleCount > 0) {
-                    emitCapsule(composer, boxScope, pillTopDp, capsuleW, HISTORY_PILL_HEIGHT_DP, HISTORY_RADIUS_DP,
+                    emitCapsule(composer, boxScope, shiftDp, pillTopDp, capsuleW, HISTORY_PILL_HEIGHT_DP, HISTORY_RADIUS_DP,
                             COLOR_HISTORY_BG, COLOR_HISTORY_STROKE, 1f, activeFadeState);
                 }
             });
@@ -746,15 +752,16 @@ public final class LocketQuickActionPill {
     // Native Compose element emitters (120fps RenderNode drawBehind)
     // -------------------------------------------------------------------------
 
-    private static void emitCapsule(Object composer, Object boxScope, float topDp, float widthDp, float heightDp,
-            float radiusDp, int bgColor, int strokeColor, float strokeWidthDp, Object zoomFadeState) {
+    private static void emitCapsule(Object composer, Object boxScope, float dxFromCenterDp, float topDp, float widthDp,
+            float heightDp, float radiusDp, int bgColor, int strokeColor, float strokeWidthDp, Object zoomFadeState) {
         Object mod = LocketComposeBridge.modifierCompanion();
         Object topCenter = LocketComposeBridge.alignmentTopCenter();
         if (mod == null || topCenter == null) {
             return;
         }
         mod = LocketComposeBridge.alignInBox(boxScope, mod, topCenter);
-        mod = LocketComposeBridge.padding(mod, 0f, topDp, 0f, 0f);
+        mod = LocketComposeBridge.padding(mod, computeTopCenterStartPaddingDp(dxFromCenterDp), topDp,
+                computeTopCenterEndPaddingDp(dxFromCenterDp), 0f);
         mod = LocketComposeBridge.size(mod, widthDp, heightDp);
         if (zoomFadeState != null) {
             mod = LocketComposeBridge.graphicsLayerAlpha(mod, zoomFadeState);

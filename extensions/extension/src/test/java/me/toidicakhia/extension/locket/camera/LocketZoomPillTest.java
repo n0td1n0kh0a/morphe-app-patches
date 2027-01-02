@@ -6,16 +6,36 @@ import static org.junit.jupiter.api.Assertions.*;
 final class LocketZoomPillTest {
     @Test void acceptsExactlyThreeOrderedFiniteRatios() {
         assertArrayEquals(new float[] {.5f, 1f, 2f}, LocketZoomPill.parseStops("0.5,1,2"));
-        for (String invalid : new String[] {"1,2", "1,2,3,4", "1,1,2", "2,1,3",
-                "NaN,1,2", "0,1,2", "1,2,Infinity", "1,2,101"}) {
+        assertArrayEquals(new float[] {.5f, 1f, 100f}, LocketZoomPill.parseStops(" 0.5 , 1 , 100 "));
+        for (String invalid : new String[] {"", "1,2", "1,2,3,4", "1,1,2", "2,1,3", "-1,1,2", "a,1,2",
+                "NaN,1,2", "0,1,2", "1,2,Infinity", "-Infinity,1,2", "1,2,101"}) {
             assertThrows(IllegalArgumentException.class, () -> LocketZoomPill.parseStops(invalid));
         }
     }
 
+    @Test void overMaxOnlyTriggersBeyondLastStopTolerance() {
+        float[] defaultStops = new float[] {.5f, 1f, 2f};
+        assertFalse(LocketZoomPill.isOverMax(.5f, defaultStops));
+        assertFalse(LocketZoomPill.isOverMax(2f, defaultStops));
+        assertFalse(LocketZoomPill.isOverMax(2.04f, defaultStops));
+        assertFalse(LocketZoomPill.isOverMax(2.05f, defaultStops));
+        assertTrue(LocketZoomPill.isOverMax(2.06f, defaultStops));
+        assertTrue(LocketZoomPill.isOverMax(5f, defaultStops));
+
+        float[] customStops = new float[] {1f, 2f, 5f};
+        assertFalse(LocketZoomPill.isOverMax(5.04f, customStops));
+        assertTrue(LocketZoomPill.isOverMax(5.06f, customStops));
+    }
+
     @Test void labelsDropTheLeadingZeroLikeLocketIos() {
+        assertEquals("0.5×", LocketZoomPill.label(.5f));
+        assertEquals("2×", LocketZoomPill.label(2.0f));
+        assertEquals("1.5×", LocketZoomPill.label(1.50f));
         assertEquals(".5×", LocketZoomPill.compactLabel(LocketZoomPill.label(.5f)));
+        assertEquals(".75×", LocketZoomPill.compactLabel(LocketZoomPill.label(.75f)));
         assertEquals("1×", LocketZoomPill.compactLabel(LocketZoomPill.label(1f)));
         assertEquals("10×", LocketZoomPill.compactLabel(LocketZoomPill.label(10f)));
+        assertEquals("10.5×", LocketZoomPill.compactLabel(LocketZoomPill.label(10.5f)));
         assertEquals("3.4×", LocketZoomPill.compactLabel(LocketZoomPill.label(3.4f)));
     }
 

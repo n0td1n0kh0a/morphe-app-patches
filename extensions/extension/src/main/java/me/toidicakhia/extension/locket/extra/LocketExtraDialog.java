@@ -23,17 +23,23 @@ package me.toidicakhia.extension.locket.extra;
 
 import android.app.Activity;
 import android.app.Dialog;
+import android.content.Context;
+import android.content.res.Configuration;
+import android.content.res.Resources;
 import android.graphics.PorterDuff;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
+import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
@@ -58,6 +64,7 @@ import me.toidicakhia.extension.locket.ui.LocketBaseSheetDialog;
 import me.toidicakhia.extension.locket.ui.LocketBottomSheetChrome;
 import me.toidicakhia.extension.locket.ui.LocketOptionPickerDialog;
 import me.toidicakhia.extension.locket.ui.LocketSheetComponents.OptionGroupViews;
+import me.toidicakhia.extension.locket.ui.LocketSplitPane;
 import me.toidicakhia.extension.locket.ui.LocketTheme;
 import me.toidicakhia.extension.locket.ui.LocketToggleView;
 import me.toidicakhia.extension.locket.ui.LocketUiKit;
@@ -209,6 +216,8 @@ public final class LocketExtraDialog extends LocketBaseSheetDialog {
     final List<Runnable> liveRefreshCallbacks = new ArrayList<>();
 
     FilterCategory activeCategory = FilterCategory.ALL;
+    /** Whether the list and the settings are laid out side by side. */
+    private boolean split;
 
     View restartBanner;
     View pausedBanner;
@@ -262,6 +271,7 @@ public final class LocketExtraDialog extends LocketBaseSheetDialog {
     OptionGroupViews alwaysOnFlashGroup;
 
     private boolean initialFocusSeen;
+    private boolean pendingSearchIme;
 
     public LocketExtraDialog(Activity activity) {
         super(activity, null);
@@ -553,12 +563,15 @@ public final class LocketExtraDialog extends LocketBaseSheetDialog {
     @Override
     protected void onSheetStarted() {
         initialFocusSeen = false;
+        LocketSplitPane.setMasterDialog(this);
         LocketBottomSheetChrome.applyTabletMaxWidth(sheetContainer);
         subtitles.refreshDynamicSubtitlesAsync();
     }
 
     @Override
     protected void onSheetDismissed() {
+        pendingSearchIme = false;
+        LocketSplitPane.clearMasterDialog(this);
         dismissAllChildDialogs();
     }
 
@@ -566,12 +579,37 @@ public final class LocketExtraDialog extends LocketBaseSheetDialog {
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) {
+            if (pendingSearchIme) {
+                pendingSearchIme = false;
+                EditText input = searchInput;
+                if (input != null && input.isFocused()) {
+                    input.post(() -> {
+                        if (isShowing() && input == searchInput && input.isFocused()) {
+                            showSoftKeyboard(input);
+                        }
+                    });
+                }
+            }
             if (!initialFocusSeen) {
                 initialFocusSeen = true;
                 return;
             }
             subtitles.refreshDynamicSubtitlesAsync();
             subtitles.syncLiveSubtitlesImmediate(false);
+        }
+    }
+
+    private void showSoftKeyboard(View view) {
+        Activity host = getHostActivity();
+        if (host == null || view == null) {
+            return;
+        }
+        try {
+            InputMethodManager imm = (InputMethodManager) host.getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (imm != null) {
+                imm.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT);
+            }
+        } catch (RuntimeException ignored) {
         }
     }
 
@@ -594,15 +632,38 @@ public final class LocketExtraDialog extends LocketBaseSheetDialog {
         draftAutoDeleteSubtitle = null;
         cleanStorageSubtitle = null;
         activeCategory = FilterCategory.ALL;
+        pendingSearchIme = false;
 
-        FrameLayout backdrop = new FrameLayout(host);
+        split = LocketSplitPane.isActive(host);
+        FrameLayout backdrop = new FrameLayout(host) {
+            @Override
+            protected void onConfigurationChanged(Configuration newConfig) {
+                super.onConfigurationChanged(newConfig);
+                boolean nextSplit = newConfig != null
+                        ? LocketSplitPane.isActive(newConfig)
+                        : LocketSplitPane.isActive(getContext());
+                if (split != nextSplit) {
+                    post(() -> rebuildForRotation());
+                } else if (split) {
+                    post(() -> {
+                        if (isShowing()) {
+                            if (backdropView != null) {
+                                backdropView.requestApplyInsets();
+                            }
+                            reapplyChildDialogInsets();
+                        }
+                    });
+                }
+            }
+        };
         backdrop.setLayoutParams(
                 new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         backdrop.setOnClickListener(v -> dismiss());
         this.backdropView = backdrop;
 
         LinearLayout sheet = new LinearLayout(host);
-        sheet.setOrientation(LinearLayout.VERTICAL);
+        sheet.setOrientation(split ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        LocketSplitPane.markMaster(sheet);
         sheet.setClickable(true);
         sheet.setFocusable(true);
         sheet.setFocusableInTouchMode(true);
@@ -619,18 +680,42 @@ public final class LocketExtraDialog extends LocketBaseSheetDialog {
         dragHandle.addView(ui.buildGrabber());
         dragHandle.addView(buildHeader(host));
         attachSwipeToDismiss(dragHandle);
-        sheet.addView(dragHandle);
 
-        sheet.addView(buildSearchBar(host));
-        sheet.addView(buildCategoryChipBar(host));
+        // Upright: one column. Sideways: header, search and categories on the left, settings on the right.
+        LinearLayout listPane = sheet;
+        LinearLayout settingsPane = sheet;
+        if (split) {
+            listPane = new LinearLayout(host);
+            listPane.setOrientation(LinearLayout.VERTICAL);
+            Resources resources = host.getResources();
+            DisplayMetrics metrics = resources != null ? resources.getDisplayMetrics() : null;
+            float density = (metrics != null && metrics.density > 0f) ? metrics.density : theme.density();
+            int initialListWidth = metrics != null && metrics.widthPixels > 0
+                    ? LocketSplitPane.listWidthPx(metrics.widthPixels, density)
+                    : LocketSplitPane.listWidthPx(0, density);
+            sheet.addView(listPane, new LinearLayout.LayoutParams(
+                    initialListWidth, ViewGroup.LayoutParams.MATCH_PARENT));
+            LocketSplitPane.markMaster(sheet, listPane);
+            View divider = new View(host);
+            divider.setBackgroundColor(LocketTheme.COLOR_WHITE_08);
+            sheet.addView(divider, new LinearLayout.LayoutParams(
+                    LocketSplitPane.dividerWidthPx(density), ViewGroup.LayoutParams.MATCH_PARENT));
+            settingsPane = new LinearLayout(host);
+            settingsPane.setOrientation(LinearLayout.VERTICAL);
+            settingsPane.setPadding(0, theme.dp(12), 0, 0);
+            sheet.addView(settingsPane, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+        }
+        listPane.addView(dragHandle);
+        listPane.addView(buildSearchBar(host));
+        listPane.addView(split ? buildCategoryList(host) : buildCategoryChipBar(host));
 
         restartBanner = buildRestartBanner(host);
         restartBanner.setVisibility(pendingRestart ? View.VISIBLE : View.GONE);
-        sheet.addView(restartBanner);
+        settingsPane.addView(restartBanner);
 
         pausedBanner = buildPausedBanner(host);
         pausedBanner.setVisibility(LocketSettings.PAUSED.get() ? View.VISIBLE : View.GONE);
-        sheet.addView(pausedBanner);
+        settingsPane.addView(pausedBanner);
 
         ScrollView scrollView = new ScrollView(host);
         scrollView.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -661,12 +746,97 @@ public final class LocketExtraDialog extends LocketBaseSheetDialog {
         content.addView(emptySearchView);
 
         scrollView.addView(content);
-        sheet.addView(scrollView);
+        settingsPane.addView(scrollView);
         backdrop.addView(sheet);
         setContentView(backdrop);
+        if (isShowing()) {
+            applySheetInsets();
+        }
 
         subtitles.applyPausedVisualState(LocketSettings.PAUSED.get());
         search.applySearchFilter("", false);
+    }
+
+    /** Swaps between one column and two panes, keeping the category and the search text. */
+    private void rebuildForRotation() {
+        Activity host = getHostActivity();
+        if (host == null || !isShowing() || split == LocketSplitPane.isActive(host)) {
+            return;
+        }
+        FilterCategory category = activeCategory;
+        boolean hadSearchFocus = searchInput != null && searchInput.isFocused();
+        String query = searchInput != null && searchInput.getText() != null ? searchInput.getText().toString() : "";
+        buildUi(host);
+        activeCategory = category;
+        refreshCategoryChipStyles();
+        if (query.isEmpty() || searchInput == null) {
+            search.applySearchFilter("", false);
+        } else {
+            searchInput.setText(query);
+            searchInput.setSelection(query.length());
+        }
+        if (hadSearchFocus && searchInput != null) {
+            searchInput.requestFocus();
+        }
+        subtitles.refreshDynamicSubtitlesAsync();
+        reapplyChildDialogInsets();
+    }
+
+    private void reapplyChildDialogInsets() {
+        Iterator<WeakReference<Dialog>> iterator = activeChildDialogs.iterator();
+        while (iterator.hasNext()) {
+            Dialog child = iterator.next().get();
+            if (child == null || !child.isShowing()) {
+                iterator.remove();
+                continue;
+            }
+            Window window = child.getWindow();
+            View decor = window != null ? window.getDecorView() : null;
+            if (decor != null) {
+                decor.requestApplyInsets();
+            }
+        }
+    }
+
+    private void selectCategory(FilterCategory category) {
+        dismissAllChildDialogs();
+        if (activeCategory == category) {
+            return;
+        }
+        activeCategory = category;
+        refreshCategoryChipStyles();
+        String query = searchInput != null && searchInput.getText() != null ? searchInput.getText().toString() : "";
+        search.applySearchFilter(query, true);
+    }
+
+    /** The category chips as a list, for the left pane. */
+    private View buildCategoryList(Activity host) {
+        ScrollView scroll = new ScrollView(host);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        LinearLayout list = new LinearLayout(host);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setPadding(theme.dp(16), 0, theme.dp(16), theme.dp(16));
+        for (final FilterCategory category : FilterCategory.values()) {
+            TextView row = new TextView(host);
+            row.setText(category.localizedLabel());
+            row.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setMinimumHeight(theme.dp(44));
+            row.setPadding(theme.dp(14), theme.dp(6), theme.dp(14), theme.dp(6));
+            row.setContentDescription(LocketStrings.t("locket.filter_by_s", category.localizedLabel()));
+            row.setClickable(true);
+            row.setFocusable(true);
+            row.setOnClickListener(v -> selectCategory(category));
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+            params.bottomMargin = theme.dp(4);
+            list.addView(row, params);
+            categoryChips.put(category, row);
+        }
+        refreshCategoryChipStyles();
+        scroll.addView(list);
+        return scroll;
     }
 
     private View buildHeader(Activity host) {
@@ -747,6 +917,9 @@ public final class LocketExtraDialog extends LocketBaseSheetDialog {
         input.setPadding(0, theme.dp(10), theme.dp(6), theme.dp(10));
         input.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         input.setOnFocusChangeListener((v, hasFocus) -> {
+            if (hasFocus && !v.hasWindowFocus()) {
+                pendingSearchIme = true;
+            }
             barBg.setStroke(theme.dp(1), hasFocus ? LocketTheme.COLOR_GOLD_STROKE : LocketTheme.COLOR_WHITE_08);
             if (searchIcon != null) {
                 Drawable d = searchIcon.getDrawable();
@@ -755,6 +928,11 @@ public final class LocketExtraDialog extends LocketBaseSheetDialog {
                             .setColorFilter(hasFocus ? LocketTheme.COLOR_GOLD : LocketTheme.COLOR_WHITE_50,
                                     PorterDuff.Mode.SRC_IN);
                 }
+            }
+        });
+        input.setOnClickListener(v -> {
+            if (!v.hasWindowFocus()) {
+                pendingSearchIme = true;
             }
         });
         input.setOnEditorActionListener((v, actionId, event) -> {
@@ -834,16 +1012,7 @@ public final class LocketExtraDialog extends LocketBaseSheetDialog {
                     ViewGroup.LayoutParams.WRAP_CONTENT);
             clp.rightMargin = theme.dp(8);
             chip.setLayoutParams(clp);
-            chip.setOnClickListener(v -> {
-                if (activeCategory != category) {
-                    activeCategory = category;
-                    refreshCategoryChipStyles();
-                    String q = (searchInput != null && searchInput.getText() != null)
-                            ? searchInput.getText().toString()
-                            : "";
-                    search.applySearchFilter(q, true);
-                }
-            });
+            chip.setOnClickListener(v -> selectCategory(category));
             categoryChips.put(category, chip);
             row.addView(chip);
         }
@@ -860,9 +1029,11 @@ public final class LocketExtraDialog extends LocketBaseSheetDialog {
             chip.setTextColor(selected ? LocketTheme.COLOR_GOLD : LocketTheme.COLOR_WHITE_60);
             chip.setTypeface(selected ? theme.fontBold : theme.fontSemibold);
             GradientDrawable bg = new GradientDrawable();
-            bg.setColor(selected ? LocketTheme.COLOR_GOLD_TINT : LocketTheme.COLOR_CARD_BG);
-            bg.setCornerRadius(theme.dp(18));
-            bg.setStroke(theme.dp(1), selected ? LocketTheme.COLOR_GOLD_STROKE : LocketTheme.COLOR_WHITE_08);
+            bg.setCornerRadius(theme.dp(split ? 14 : 18));
+            if (selected || !split) {
+                bg.setColor(selected ? LocketTheme.COLOR_GOLD_TINT : LocketTheme.COLOR_CARD_BG);
+                bg.setStroke(theme.dp(1), selected ? LocketTheme.COLOR_GOLD_STROKE : LocketTheme.COLOR_WHITE_08);
+            }
             chip.setBackground(bg);
         }
     }

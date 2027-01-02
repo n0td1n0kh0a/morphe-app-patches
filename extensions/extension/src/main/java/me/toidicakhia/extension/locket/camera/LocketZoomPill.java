@@ -22,6 +22,9 @@ import java.util.Locale;
 import me.toidicakhia.extension.locket.LocketFonts;
 import me.toidicakhia.extension.locket.LocketSettings;
 import me.toidicakhia.extension.locket.LocketStrings;
+import me.toidicakhia.extension.locket.history.LocketHistoryBridge;
+import me.toidicakhia.extension.locket.ui.LocketComposePin;
+import me.toidicakhia.extension.locket.ui.LocketLandscapeMode;
 import me.toidicakhia.extension.locket.ui.LocketUiKit;
 
 /**
@@ -31,10 +34,14 @@ import me.toidicakhia.extension.locket.ui.LocketUiKit;
  */
 public final class LocketZoomPill extends LinearLayout {
     private static final String TAG = "locket_zoom_pill";
+    private static final String MODE_SWITCH = "photo-video-switch";
+    private static final String CAMERA_PREVIEW = "camera-preview";
     private static final long REFRESH_MS = 150L;
     private static final long SLIDE_MS = 180L;
 
     private static final int PILL_HEIGHT_DP = 44;
+    /** From the middle of Locket's photo/video switch to the middle of a pill above it. */
+    private static final int MODE_SWITCH_CLEARANCE_DP = 50;
     private static final int CELL_DP = 38;
     private static final int EDGE_DP = 2;
     private static final float ACTIVE_TEXT_DP = 18f;
@@ -82,6 +89,11 @@ public final class LocketZoomPill extends LinearLayout {
             addView(button, new LayoutParams(LayoutParams.WRAP_CONTENT, dp(LocketUiKit.TOUCH_TARGET_DP)));
         }
         setVisibility(INVISIBLE);
+    }
+
+    /** Hook: Locket's photo/video switch, which sits exactly where the pill goes. */
+    public static Object modeSwitch(Object modifier) {
+        return LocketComposePin.track(modifier, MODE_SWITCH);
     }
 
     public static void install(Activity activity) {
@@ -157,8 +169,11 @@ public final class LocketZoomPill extends LinearLayout {
     }
 
     private void refresh() {
-        Rect preview = LocketCameraControls.findNamedPreviewRect(content, this);
-        boolean show = !LocketSettings.isPaused() && LocketCameraControls.isControlsVisible()
+        boolean hiddenByScreen = LocketHistoryBridge.isHistoryScreenActive()
+                || LocketLandscapeMode.isHistoryVisible()
+                || (LocketComposePin.isTracked(CAMERA_PREVIEW) && !LocketComposePin.isShown(CAMERA_PREVIEW));
+        Rect preview = hiddenByScreen ? null : LocketCameraControls.findNamedPreviewRect(content, this);
+        boolean show = !hiddenByScreen && !LocketSettings.isPaused() && LocketCameraControls.isControlsVisible()
                 && preview != null && preview.width() >= dp(200) && hasWindowFocus();
         setVisibility(show ? VISIBLE : INVISIBLE);
         if (show) {
@@ -180,6 +195,9 @@ public final class LocketZoomPill extends LinearLayout {
         anchorX = preview.exactCenterX() - origin[0];
         anchorY = preview.bottom - origin[1]
                 - LocketViewfinderDrawer.computeAnchorCenterBottomDp(heightDp) * density;
+        if (LocketComposePin.isShown(MODE_SWITCH)) {
+            anchorY -= dp(MODE_SWITCH_CLEARANCE_DP) * scale;
+        }
         place();
     }
 

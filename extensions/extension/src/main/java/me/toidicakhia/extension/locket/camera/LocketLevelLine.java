@@ -27,6 +27,7 @@ import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
+import android.view.Display;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -144,6 +145,12 @@ public final class LocketLevelLine extends View implements SensorEventListener {
         return (float) Math.toDegrees(Math.atan2(x, y));
     }
 
+    /** Clockwise screen angle of the real horizon, compensated for the current display rotation. */
+    static float screenHorizonDegrees(float x, float y, int rotation) {
+        // The sensor stays aligned with the phone when the screen turns.
+        return horizonDegrees(x, y) - rotation * 90f;
+    }
+
     /** Level in portrait, upside down, or either landscape. */
     static boolean isLevel(float degrees) {
         float turns = degrees / 90f;
@@ -161,7 +168,8 @@ public final class LocketLevelLine extends View implements SensorEventListener {
             return;
         }
         float density = getResources().getDisplayMetrics().density;
-        float degrees = horizonDegrees(gravityX, gravityY);
+        Display display = getDisplay();
+        float degrees = screenHorizonDegrees(gravityX, gravityY, display != null ? display.getRotation() : 0);
         boolean level = isLevel(degrees);
         float half = preview.width() * 0.18f;
         canvas.save();
