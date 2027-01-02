@@ -144,26 +144,29 @@ private fun insertRuleSearchUi() {
         """,
     )
 
-    // Full-width search bar rendered directly below the "Custom rules" header
-    // row, inside the same LazyColumn item (which carries a stable key, so
-    // typing never recreates the field). Inset 16dp like the header text.
+    // Search bar rendered directly below the "Custom rules" header row, inside
+    // the same LazyColumn item (which carries a stable key, so typing never
+    // recreates the field). It starts from the header item's own modifier,
+    // which carries the centered 720dp / 920dp content column on large and
+    // expanded window sizes, so the field never grows wider than the rule
+    // cards; 16dp horizontal inset keeps it aligned with the inset cards.
     helperClass.addSyntheticStaticMethod(
         name = "t2sSearchBelowCustom",
-        parameterTypes = listOf("Ll/fn0;"),
+        parameterTypes = listOf("Ll/jg3;", "Ll/fn0;"),
         returnType = "V",
-        registerCount = 8,
+        registerCount = 9,
         body = """
-            sget-object v0, Ll/b25;->a:Ll/zt1;
+            move-object/from16 v0, p0
             const/high16 v1, 0x41800000
             const/4 v2, 0x0
             const/high16 v3, 0x41800000
             const/high16 v4, 0x41400000
             const/4 v5, 0x0
             invoke-static/range {v0 .. v5}, Ll/fb;->H(Ll/jg3;FFFFI)Ll/jg3;
-            move-result-object v1
-            invoke-static {p0}, Ll/ta;->t2sObserveQuery(Ll/fn0;)Ll/dj3;
             move-result-object v0
-            invoke-static {v0, v1, p0}, Ll/ta;->t2sSearchField(Ll/h95;Ll/jg3;Ll/fn0;)V
+            invoke-static {p1}, Ll/ta;->t2sObserveQuery(Ll/fn0;)Ll/dj3;
+            move-result-object v1
+            invoke-static {v1, v0, p1}, Ll/ta;->t2sSearchField(Ll/h95;Ll/jg3;Ll/fn0;)V
             return-void
         """.trimIndent(),
     )
@@ -273,7 +276,10 @@ private fun patchRuleScreen() {
     // iw5.I(): render the full-width search bar directly below the "Custom
     // rules" header row. The header item carries the stable LazyColumn key, so
     // the field keeps focus while typing filters the rule lists. The stock
-    // header row stays title + 3-dot overflow menu.
+    // header row stays title + 3-dot overflow menu. iw5.E is the item's own
+    // modifier (centered 720dp / 920dp column on large windows) and is handed
+    // to the search bar so it lines up with the rule cards instead of the
+    // full window width.
     val customHeaderMethod = T2sCustomHeaderLambdaFingerprint.matchSingle().method
     val customHeaderRender = customHeaderMethod.requireInstructionIndex("custom header render") { _, instruction ->
         val ref = instruction.reference as? MethodReference
@@ -281,7 +287,10 @@ private fun patchRuleScreen() {
     }
     customHeaderMethod.addInstructions(
         customHeaderRender + 1,
-        "invoke-static {v3}, Ll/ta;->t2sSearchBelowCustom(Ll/fn0;)V",
+        """
+            iget-object v4, p0, $RULE_CUSTOM_HEADER_LAMBDA->E:Ll/jg3;
+            invoke-static {v4, v3}, Ll/ta;->t2sSearchBelowCustom(Ll/jg3;Ll/fn0;)V
+        """.trimIndent(),
     )
 }
 
@@ -371,7 +380,9 @@ val t2sSearchRulesPatch = patch(
     name = "Search rules",
     description = "Adds a search box to the Speaking text process screen to filter pre-made and custom rules by title, " +
         "match text or replacement. The search box is a full-width single-line bar directly below the Custom rules " +
-        "header, inset like the section headers, with no floating label so the placeholder stays centered.",
+        "header, inset like the section headers, with no floating label so the placeholder stays centered. Pre-made rules " +
+        "collapse into a dropdown card whose header shows the number of active rules and a chevron; expanding it " +
+        "shows one card with a label and a compact switch per rule, the same in portrait and landscape.",
     default = true,
 ) {
     compatibleWith(T2S_COMPATIBILITY)
@@ -387,6 +398,7 @@ val t2sSearchRulesPatch = patch(
 
         insertRuleSearchUi()
         patchRuleScreen()
+        patchCompactPremadeRules()
         patchEmptyStateMessage()
         patchCardMargins()
         patchCustomRowDivider()

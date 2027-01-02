@@ -103,6 +103,7 @@ public final class T2sRuleSearch {
         if (activity != null) {
             appContext = activity.getApplicationContext();
         }
+        T2sCompactRules.onContext(appContext);
         setQuery("");
     }
 

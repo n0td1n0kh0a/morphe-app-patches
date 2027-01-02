@@ -115,8 +115,9 @@ class T2sPatchesTest {
         ).readText()
         assertTrue(
             source.contains("name = \"t2sSearchBelowCustom\"") &&
-                source.contains("invoke-static {v3}, Ll/ta;->t2sSearchBelowCustom(Ll/fn0;)V"),
-            "Expected the search bar to render below the Custom rules header",
+                source.contains("iget-object v4, p0, \$RULE_CUSTOM_HEADER_LAMBDA->E:Ll/jg3;") &&
+                source.contains("invoke-static {v4, v3}, Ll/ta;->t2sSearchBelowCustom(Ll/jg3;Ll/fn0;)V"),
+            "Expected the search bar to render below the Custom rules header inside the header's width column",
         )
         assertTrue(
             source.contains("CUSTOM_HEADER_KEY = \"t2s_custom_rules_header\"") &&
@@ -131,6 +132,58 @@ class T2sPatchesTest {
         assertTrue(
             source.contains("patchEmptyStateMessage()") && source.contains("EMPTY_STATE_TEXT_RES = 0x7f1102e7"),
             "Expected the empty state to swap to a generic not-found message while filtering",
+        )
+    }
+
+    @Test
+    fun `pre-made rules render as a responsive dropdown card`() {
+        val source = File(
+            "src/main/kotlin/me/toidicakhia/patches/t2s/T2sCompactRulesPatch.kt",
+        ).readText()
+        assertTrue(
+            source.contains("name = \"t2sCompactPremade\"") &&
+                source.contains("invoke-static {v0, v1, v3}, Ll/ta;->t2sCompactPremade(Ljava/util/List;Ll/jg3;Ll/fn0;)V"),
+            "Expected the pre-made header item to host the dropdown card",
+        )
+        assertTrue(
+            source.contains("name = \"t2sDropdownHeader\"") &&
+                source.contains("name = \"t2sDropdownHeaderContent\"") &&
+                source.contains("name = \"t2sDropdownTitle\"") &&
+                source.contains("name = \"t2sDropdownChevron\"") &&
+                source.contains("newExpandToggle(Ljava/lang/Object;)") &&
+                source.contains("newHeaderContent(Ljava/lang/Object;)") &&
+                source.contains("invoke-static {v4}, Ll/vb5;->u(Ljava/lang/Object;)Ll/pz3;"),
+            "Expected the pre-made section to render a collapsible dropdown header card with remembered state",
+        )
+        assertTrue(
+            source.contains("if-eqz v2, :closed") &&
+                source.contains("Ll/dj3;->getValue()Ljava/lang/Object;"),
+            "Expected the expanded body to be shown only while the dropdown state is true",
+        )
+        assertTrue(
+            source.contains("name = \"t2sPremadeBody\"") &&
+                source.contains("name = \"t2sPremadeBodyContent\"") &&
+                source.contains("name = \"t2sPremadeSlot\"") &&
+                source.contains("invoke-static {p1, v0}, \$RULE_UI_HELPERS->t2sPremadeBody(Ll/jg3;Ll/fn0;)V") &&
+                source.contains("invoke-static {}, \$COMPACT_RULES_HELPER->newBodyContent()Ljava/lang/Object;"),
+            "Expected one shared dropdown body card with a label + switch per rule",
+        )
+        assertTrue(
+            !source.contains("t2sWideSection") &&
+                !source.contains("t2sWideSlot") &&
+                !source.contains("t2sChipContent") &&
+                !source.contains("slotStatus") &&
+                !source.contains("isWide()Z"),
+            "Expected the three pre-made rules to share one card in landscape instead of separate chip cards",
+        )
+        assertTrue(
+            source.contains("move-object v1, p0") &&
+                source.contains("baseModifierLine = \"sget-object v1, Ll/jg3\${'$'}a;->D:Ll/jg3\${'$'}a;\""),
+            "Expected the body card to reuse the header item's modifier so it stays as wide as the rule cards",
+        )
+        assertTrue(
+            source.contains("suppressStockPremadeRows()") && source.contains("const/4 v4, 0x0"),
+            "Expected the stock pre-made row items to be suppressed",
         )
     }
 
