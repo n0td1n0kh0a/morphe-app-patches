@@ -104,14 +104,6 @@ internal val SideShipBillingAvailabilityFingerprint = Fingerprint(
     returnType = "Z",
 )
 
-/** BillingRepository starts the BillingClient connection (C3304.m7215). */
-internal val SideShipBillingConnectFingerprint = Fingerprint(
-    definingClass = "L\u06e5\u06dc\u06e6\u06e4;",
-    name = "\u0881",
-    parameters = emptyList(),
-    returnType = "V",
-)
-
 /** BillingRepository lazily constructs BillingClient (C3304.m7219). */
 internal val SideShipBillingClientFingerprint = Fingerprint(
     definingClass = "L\u06e5\u06dc\u06e6\u06e4;",

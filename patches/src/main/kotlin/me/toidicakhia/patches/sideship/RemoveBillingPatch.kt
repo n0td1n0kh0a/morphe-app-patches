@@ -83,9 +83,9 @@ val sideShipRemoveBillingPatch = patch(
         // makes those flows use their existing unavailable/no-service path.
         SideShipBillingAvailabilityFingerprint.matchSingle().method.returnEarly(false)
 
-        // Also neutralize direct callers: they cannot connect to Play Billing or
-        // instantiate its client through this repository anymore.
-        SideShipBillingConnectFingerprint.matchSingle().method.returnEarly()
+        // Guard direct callers too: BillingClient itself cannot be created.
+        // Keep the stock connection method, whose unavailable branch publishes
+        // Unavailable so the Pro screen does not remain stuck in Loading.
         SideShipBillingClientFingerprint.matchSingle().method.addInstructions(
             0,
             """

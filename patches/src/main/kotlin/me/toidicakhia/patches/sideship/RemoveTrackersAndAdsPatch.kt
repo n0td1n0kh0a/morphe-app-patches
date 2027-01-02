@@ -9,7 +9,6 @@ import app.morphe.patcher.util.returnEarly
 import me.toidicakhia.patches.shared.Constants.SIDESHIP_COMPATIBILITY
 import me.toidicakhia.patches.util.addMetaData
 import me.toidicakhia.patches.util.removePermissions
-import org.w3c.dom.Document
 import org.w3c.dom.Element
 
 private const val ANDROID_MANIFEST = "AndroidManifest.xml"
@@ -72,6 +71,25 @@ val sideShipRemoveTrackersAndAdsPatch = patch(
             var removed = 0
             for (child in children) {
                 val name = child.getAttribute("android:name")
+                if (child.tagName == "service" &&
+                    name == "com.google.firebase.components.ComponentDiscoveryService"
+                ) {
+                    // Firebase registrar meta-data is nested in this service.
+                    // ML Kit has a separate discovery service and is untouched.
+                    val metadata = child.getElementsByTagName("meta-data")
+                    for (index in metadata.length - 1 downTo 0) {
+                        val registrar = metadata.item(index) as? Element ?: continue
+                        if (registrar.getAttribute("android:name") in TELEMETRY_REGISTRARS) {
+                            child.removeChild(registrar)
+                            removed++
+                        }
+                    }
+                    if (child.getElementsByTagName("meta-data").length == 0) {
+                        application.removeChild(child)
+                        removed++
+                    }
+                    continue
+                }
                 val shouldRemove = when {
                     child.tagName in APPLICATION_COMPONENT_TAGS && name in AD_SDK_COMPONENTS + TELEMETRY_COMPONENTS -> true
                     child.tagName == "meta-data" && name.startsWith("com.google.android.gms.ads.") -> true
@@ -131,7 +149,7 @@ val sideShipRemoveTrackersAndAdsPatch = patch(
             """.trimIndent(),
         )
 
-        // The stock constructor calls FirebaseAnalytics calls FirebaseAnalytics.getInstance and starts
+        // The stock constructor calls FirebaseAnalytics.getInstance and starts
         // Crashlytics before Application.onCreate finishes. Keep the remaining
         // Object constructor solely to fulfil the JVM constructor contract; the
         // four reporter interface methods below are all no-ops as well.
